@@ -44,7 +44,7 @@ Category create/delete response codes follow controller comments (201/204), whic
 
 ## Backlog and proposed implementation order
 Existing issues:
-- [#1 — Product search completeness](../issues/1) and [#2 — Product update persistence](../issues/2): reproduce and fix with unit regressions. Instructor asks to fix bugs before new features, although phase numbering lists categories first. Do these first; then Phase 1.
+- [#1 — Product search completeness](https://github.com/wlfrdoconc/capstone-3-videogamestore-api/issues/1) and [#2 — Product update persistence](https://github.com/wlfrdoconc/capstone-3-videogamestore-api/issues/2): reproduce and fix with unit regressions. Instructor asks to fix bugs before new features, although phase numbering lists categories first. Do these first; then Phase 1.
 - [#3 — [Phase 1] Browse categories and category products](https://github.com/wlfrdoconc/capstone-3-videogamestore-api/issues/3) (required)
 - [#4 — [Phase 1] Manage categories as an administrator](https://github.com/wlfrdoconc/capstone-3-videogamestore-api/issues/4) (required)
 - [#5 — [Phase 3] Retrieve a persistent shopping cart](https://github.com/wlfrdoconc/capstone-3-videogamestore-api/issues/5) (selected optional)
