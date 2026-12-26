@@ -1,8 +1,10 @@
 package org.yearup.controllers;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.yearup.models.Category;
+import org.yearup.models.Product;
 import org.yearup.service.CategoryService;
 import org.yearup.service.ProductService;
 
@@ -71,5 +73,82 @@ class CategoriesControllerTest
         // Assert
         assertEquals(404, response.getStatusCode().value());
         assertNull(response.getBody());
+    }
+
+    // Issue #14: Products-by-category endpoint
+
+    @Test
+    void getProductsById_shouldReturnProducts()
+    {
+        // Arrange
+        CategoryService categoryService = mock(CategoryService.class);
+        ProductService productService = mock(ProductService.class);
+
+        CategoriesController controller =
+                new CategoriesController(categoryService, productService);
+
+        Category category = new Category();
+
+        Product product = new Product();
+        product.setCategoryId(1);
+
+        when(categoryService.getById(1)).thenReturn(category);
+        when(productService.listByCategoryId(1))
+                .thenReturn(List.of(product));
+
+        // Act
+        ResponseEntity<List<Product>> actual =
+                controller.getProductsById(1);
+
+        // Assert
+        assertEquals(HttpStatus.OK, actual.getStatusCode());
+        assertEquals(List.of(product), actual.getBody());
+    }
+
+    @Test
+    void getProductsById_shouldReturnNotFound()
+    {
+        // Arrange
+        CategoryService categoryService = mock(CategoryService.class);
+        ProductService productService = mock(ProductService.class);
+
+        CategoriesController controller =
+                new CategoriesController(categoryService, productService);
+
+        when(categoryService.getById(9999)).thenReturn(null);
+
+        // Act
+        ResponseEntity<List<Product>> actual =
+                controller.getProductsById(9999);
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, actual.getStatusCode());
+        assertNull(actual.getBody());
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    void getProductsById_shouldReturnEmptyList()
+    {
+        // Arrange
+        CategoryService categoryService = mock(CategoryService.class);
+        ProductService productService = mock(ProductService.class);
+
+        CategoriesController controller =
+                new CategoriesController(categoryService, productService);
+
+        Category category = new Category();
+
+        when(categoryService.getById(1)).thenReturn(category);
+        when(productService.listByCategoryId(1))
+                .thenReturn(List.of());
+
+        // Act
+        ResponseEntity<List<Product>> actual =
+                controller.getProductsById(1);
+
+        // Assert
+        assertEquals(HttpStatus.OK, actual.getStatusCode());
+        assertEquals(List.of(), actual.getBody());
     }
 }
