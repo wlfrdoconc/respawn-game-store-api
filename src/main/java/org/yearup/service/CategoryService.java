@@ -32,8 +32,11 @@ public class CategoryService
 
     public Category create(Category category)
     {
-        // create a new category
-        return null;
+        // Ensures that we treat the category as a new entity
+        category.setCategoryId(0);
+
+        // Persists new category to MySQL
+        return categoryRepository.save(category);
     }
 
     public Category update(int categoryId, Category category)

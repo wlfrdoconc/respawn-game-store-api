@@ -151,4 +151,27 @@ class CategoriesControllerTest
         assertEquals(HttpStatus.OK, actual.getStatusCode());
         assertEquals(List.of(), actual.getBody());
     }
+
+    @Test
+    void addCategory_shouldReturnCreatedCategory()
+    {
+        Category category = new Category();
+        category.setName("Retro Games");
+        category.setDescription("Classic video games");
+
+        Category savedCategory = new Category();
+        savedCategory.setCategoryId(4);
+        savedCategory.setName("Retro Games");
+        savedCategory.setDescription("Classic video games");
+
+        when(categoryService.create(category)).thenReturn(savedCategory);
+
+        ResponseEntity<Category> response =
+                controller.addCategory(category);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals(savedCategory, response.getBody());
+
+        verify(categoryService).create(category);
+    }
 }
