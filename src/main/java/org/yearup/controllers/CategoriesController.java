@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.yearup.models.Category;
 import org.yearup.models.Product;
@@ -91,14 +93,26 @@ public class CategoriesController
                 .body(createdCategory);
     }
 
-    // add annotation to call this method for a PUT (update) action - the url path must include the categoryId
-    // add annotation to ensure that only an ADMIN can call this function
-    public Category updateCategory(@PathVariable int id, @RequestBody Category category)
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Category> updateCategory(
+            @PathVariable int id,
+            @RequestBody Category category)
     {
-        // update the category by id and return the updated category (200 OK)
-        return null;
-    }
+        if (category.getName() == null || category.getName().isBlank())
+        {
+            return ResponseEntity.badRequest().build();
+        }
 
+        Category updated = categoryService.update(id, category);
+
+        if (updated == null)
+        {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(updated);
+    }
 
     // add annotation to call this method for a DELETE action - the url path must include the categoryId
     // add annotation to ensure that only an ADMIN can call this function

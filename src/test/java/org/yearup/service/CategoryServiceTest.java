@@ -3,6 +3,7 @@ package org.yearup.service;
 import org.junit.jupiter.api.Test;
 import org.yearup.models.Category;
 import org.yearup.repository.CategoryRepository;
+import java.util.Optional;
 
 import java.util.List;
 
@@ -67,5 +68,51 @@ class CategoryServiceTest
         assertEquals(4, result.getCategoryId());
 
         verify(repository).save(category);
+    }
+
+    // Issue #19: Administrator category updates
+
+    @Test
+    void update_shouldUpdateAndSaveCategory()
+    {
+        CategoryRepository repository = mock(CategoryRepository.class);
+        CategoryService service = new CategoryService(repository);
+
+        Category existing = new Category();
+        existing.setCategoryId(4);
+        existing.setName("Retro Games");
+
+        Category updated = new Category();
+        updated.setName("Classic Games");
+        updated.setDescription("Classic video games");
+
+        when(repository.findById(4))
+                .thenReturn(Optional.of(existing));
+
+        when(repository.save(existing))
+                .thenReturn(existing);
+
+        Category result = service.update(4, updated);
+
+        assertEquals(4, result.getCategoryId());
+        assertEquals("Classic Games", result.getName());
+        assertEquals("Classic video games", result.getDescription());
+
+        verify(repository).save(existing);
+    }
+
+    @Test
+    void update_shouldReturnNullWhenCategoryDoesNotExist()
+    {
+        CategoryRepository repository = mock(CategoryRepository.class);
+        CategoryService service = new CategoryService(repository);
+
+        when(repository.findById(9999))
+                .thenReturn(Optional.empty());
+
+        Category result = service.update(9999, new Category());
+
+        assertNull(result);
+        verify(repository, never()).save(any(Category.class));
     }
 }

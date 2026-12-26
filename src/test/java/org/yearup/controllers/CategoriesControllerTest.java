@@ -174,4 +174,55 @@ class CategoriesControllerTest
 
         verify(categoryService).create(category);
     }
+
+    // Issue #19: Administrator category updates
+
+    @Test
+    void updateCategory_shouldReturn200WhenCategoryExists()
+    {
+        Category category = new Category();
+        category.setCategoryId(4);
+        category.setName("Classic Games");
+
+        when(categoryService.update(4, category))
+                .thenReturn(category);
+
+        ResponseEntity<Category> response =
+                controller.updateCategory(4, category);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(category, response.getBody());
+
+        verify(categoryService).update(4, category);
+    }
+
+    @Test
+    void updateCategory_shouldReturn404WhenCategoryDoesNotExist()
+    {
+        Category category = new Category();
+        category.setName("Classic Games");
+
+        when(categoryService.update(9999, category))
+                .thenReturn(null);
+
+        ResponseEntity<Category> response =
+                controller.updateCategory(9999, category);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNull(response.getBody());
+    }
+
+    @Test
+    void updateCategory_shouldReturn400WhenNameIsBlank()
+    {
+        Category category = new Category();
+        category.setName("");
+
+        ResponseEntity<Category> response =
+                controller.updateCategory(4, category);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+
+        verifyNoInteractions(categoryService);
+    }
 }
