@@ -3,7 +3,11 @@ package org.yearup.service;
 import org.junit.jupiter.api.Test;
 import org.yearup.models.Category;
 import org.yearup.repository.CategoryRepository;
+import org.yearup.repository.ProductRepository;
 import java.util.Optional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 
 import java.util.List;
 
@@ -17,7 +21,10 @@ class CategoryServiceTest
     {
         // Arrange
         CategoryRepository repository = mock(CategoryRepository.class);
-        CategoryService service = new CategoryService(repository);
+        ProductRepository productRepository = mock(ProductRepository.class);
+
+        CategoryService service = new CategoryService(
+                repository, productRepository);
 
         Category category1 = new Category();
         Category category2 = new Category();
@@ -42,7 +49,10 @@ class CategoryServiceTest
     {
         // Arrange
         CategoryRepository repository = mock(CategoryRepository.class);
-        CategoryService service = new CategoryService(repository);
+        ProductRepository productRepository = mock(ProductRepository.class);
+
+        CategoryService service = new CategoryService(
+                repository, productRepository);
 
         Category category = new Category();
         category.setCategoryId(99);
@@ -76,7 +86,10 @@ class CategoryServiceTest
     void update_shouldUpdateAndSaveCategory()
     {
         CategoryRepository repository = mock(CategoryRepository.class);
-        CategoryService service = new CategoryService(repository);
+        ProductRepository productRepository = mock(ProductRepository.class);
+
+        CategoryService service = new CategoryService(
+                repository, productRepository);
 
         Category existing = new Category();
         existing.setCategoryId(4);
@@ -105,7 +118,10 @@ class CategoryServiceTest
     void update_shouldReturnNullWhenCategoryDoesNotExist()
     {
         CategoryRepository repository = mock(CategoryRepository.class);
-        CategoryService service = new CategoryService(repository);
+        ProductRepository productRepository = mock(ProductRepository.class);
+
+        CategoryService service = new CategoryService(
+                repository, productRepository);
 
         when(repository.findById(9999))
                 .thenReturn(Optional.empty());
@@ -114,5 +130,88 @@ class CategoryServiceTest
 
         assertNull(result);
         verify(repository, never()).save(any(Category.class));
+    }
+
+    @Test
+    void delete_shouldDeleteUnusedCategory()
+    {
+        // Arrange
+        CategoryRepository repository = mock(CategoryRepository.class);
+        ProductRepository productRepository = mock(ProductRepository.class);
+
+        CategoryService service = new CategoryService(
+                repository, productRepository);
+
+        int categoryId = 4;
+
+        // Simulate an existing category without products
+        when(repository.existsById(categoryId)).thenReturn(true);
+        when(productRepository.existsByCategoryId(categoryId)).thenReturn(false);
+
+        // Act
+        service.delete(categoryId);
+
+        // Assert
+        verify(repository).deleteById(categoryId);
+    }
+
+    @Test
+    void delete_shouldThrow404WhenCategoryDoesNotExist()
+    {
+        // Arrange
+        CategoryRepository repository = mock(CategoryRepository.class);
+        ProductRepository productRepository = mock(ProductRepository.class);
+
+        CategoryService service = new CategoryService(
+                repository, productRepository);
+
+        int categoryId = 9999;
+
+        // Simulate a category that does not exist
+        when(repository.existsById(categoryId)).thenReturn(false);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.delete(categoryId)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        // Verify that no deletion was attempted
+        verify(repository, never()).deleteById(anyInt());
+    }
+
+    @Test
+    void delete_shouldThrow409WhenCategoryContainsProducts()
+    {
+        // Arrange
+        CategoryRepository repository = mock(CategoryRepository.class);
+        ProductRepository productRepository = mock(ProductRepository.class);
+
+        CategoryService service = new CategoryService(
+                repository, productRepository);
+
+        int categoryId = 1;
+
+        // Simulate an existing category containing products
+        when(repository.existsById(categoryId)).thenReturn(true);
+        when(productRepository.existsByCategoryId(categoryId)).thenReturn(true);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.delete(categoryId)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+
+        // Verify that the category was never deleted
+        verify(repository, never()).deleteById(anyInt());
+
+        // Verify that no products were deleted
+        verify(productRepository, never()).deleteById(anyInt());
     }
 }

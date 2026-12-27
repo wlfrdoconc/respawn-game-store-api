@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.http.HttpStatus;
 import org.yearup.models.Category;
 import org.yearup.models.Product;
@@ -114,11 +115,18 @@ public class CategoriesController
         return ResponseEntity.ok(updated);
     }
 
-    // add annotation to call this method for a DELETE action - the url path must include the categoryId
-    // add annotation to ensure that only an ADMIN can call this function
+    // Delete Action Annotation for unused categories
+    @DeleteMapping("/{id}") // Tells Spring Boot to connect HTTP DELETE requests to this method
+
+    // Admin Annotation to ensure only admins can call this function
+    @PreAuthorize("hasRole('ADMIN')")
+
     public ResponseEntity<Void> deleteCategory(@PathVariable int id)
     {
         // delete the category by id and return status 204 No Content
-        return null;
+        categoryService.delete(id);
+
+        // Return 204 No Content upon successful deletion
+        return ResponseEntity.noContent().build();
     }
 }

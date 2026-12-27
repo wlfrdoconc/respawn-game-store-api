@@ -225,4 +225,22 @@ class CategoriesControllerTest
 
         verifyNoInteractions(categoryService);
     }
+
+    @Test
+    void deleteCategory_shouldReturn204WhenCategoryIsDeleted()
+    {
+        // Arrange
+        int categoryId = 4;
+
+        // Act
+        ResponseEntity<Void> response =
+                controller.deleteCategory(categoryId);
+
+        // Assert
+        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        assertNull(response.getBody());
+
+        // Verify that the service was called with the correct ID
+        verify(categoryService).delete(categoryId);
+    }
 }
