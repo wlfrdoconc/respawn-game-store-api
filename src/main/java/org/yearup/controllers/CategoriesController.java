@@ -1,12 +1,19 @@
 package org.yearup.controllers;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.http.HttpStatus;
 import org.yearup.models.Category;
 import org.yearup.models.Product;
 import org.yearup.service.CategoryService;
@@ -74,28 +81,52 @@ public class CategoriesController
         return ResponseEntity.ok(productService.listByCategoryId(categoryId));
     }
 
-    // add annotation to call this method for a POST action
+    // Post Action Annotation for categories
+    @PostMapping
+
+    @PreAuthorize("hasRole('ADMIN')")
     // add annotation to ensure that only an ADMIN can call this function
     public ResponseEntity<Category> addCategory(@RequestBody Category category)
     {
-        // insert the category and return it with status 201 Created
-        return null;
+        Category createdCategory = categoryService.create(category);
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(createdCategory);
     }
 
-    // add annotation to call this method for a PUT (update) action - the url path must include the categoryId
-    // add annotation to ensure that only an ADMIN can call this function
-    public Category updateCategory(@PathVariable int id, @RequestBody Category category)
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Category> updateCategory(
+            @PathVariable int id,
+            @RequestBody Category category)
     {
-        // update the category by id and return the updated category (200 OK)
-        return null;
+        if (category.getName() == null || category.getName().isBlank())
+        {
+            return ResponseEntity.badRequest().build();
+        }
+
+        Category updated = categoryService.update(id, category);
+
+        if (updated == null)
+        {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(updated);
     }
 
+    // Delete Action Annotation for unused categories
+    @DeleteMapping("/{id}") // Tells Spring Boot to connect HTTP DELETE requests to this method
 
-    // add annotation to call this method for a DELETE action - the url path must include the categoryId
-    // add annotation to ensure that only an ADMIN can call this function
+    // Admin Annotation to ensure only admins can call this function
+    @PreAuthorize("hasRole('ADMIN')")
+
     public ResponseEntity<Void> deleteCategory(@PathVariable int id)
     {
         // delete the category by id and return status 204 No Content
-        return null;
+        categoryService.delete(id);
+
+        // Return 204 No Content upon successful deletion
+        return ResponseEntity.noContent().build();
     }
 }

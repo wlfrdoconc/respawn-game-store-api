@@ -151,4 +151,96 @@ class CategoriesControllerTest
         assertEquals(HttpStatus.OK, actual.getStatusCode());
         assertEquals(List.of(), actual.getBody());
     }
+
+    @Test
+    void addCategory_shouldReturnCreatedCategory()
+    {
+        Category category = new Category();
+        category.setName("Retro Games");
+        category.setDescription("Classic video games");
+
+        Category savedCategory = new Category();
+        savedCategory.setCategoryId(4);
+        savedCategory.setName("Retro Games");
+        savedCategory.setDescription("Classic video games");
+
+        when(categoryService.create(category)).thenReturn(savedCategory);
+
+        ResponseEntity<Category> response =
+                controller.addCategory(category);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals(savedCategory, response.getBody());
+
+        verify(categoryService).create(category);
+    }
+
+    // Issue #19: Administrator category updates
+
+    @Test
+    void updateCategory_shouldReturn200WhenCategoryExists()
+    {
+        Category category = new Category();
+        category.setCategoryId(4);
+        category.setName("Classic Games");
+
+        when(categoryService.update(4, category))
+                .thenReturn(category);
+
+        ResponseEntity<Category> response =
+                controller.updateCategory(4, category);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(category, response.getBody());
+
+        verify(categoryService).update(4, category);
+    }
+
+    @Test
+    void updateCategory_shouldReturn404WhenCategoryDoesNotExist()
+    {
+        Category category = new Category();
+        category.setName("Classic Games");
+
+        when(categoryService.update(9999, category))
+                .thenReturn(null);
+
+        ResponseEntity<Category> response =
+                controller.updateCategory(9999, category);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNull(response.getBody());
+    }
+
+    @Test
+    void updateCategory_shouldReturn400WhenNameIsBlank()
+    {
+        Category category = new Category();
+        category.setName("");
+
+        ResponseEntity<Category> response =
+                controller.updateCategory(4, category);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+
+        verifyNoInteractions(categoryService);
+    }
+
+    @Test
+    void deleteCategory_shouldReturn204WhenCategoryIsDeleted()
+    {
+        // Arrange
+        int categoryId = 4;
+
+        // Act
+        ResponseEntity<Void> response =
+                controller.deleteCategory(categoryId);
+
+        // Assert
+        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        assertNull(response.getBody());
+
+        // Verify that the service was called with the correct ID
+        verify(categoryService).delete(categoryId);
+    }
 }
