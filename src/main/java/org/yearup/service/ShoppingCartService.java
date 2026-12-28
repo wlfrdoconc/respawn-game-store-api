@@ -89,7 +89,34 @@ public class ShoppingCartService
 
         // Return the updated shopping cart
         return getByUserId(userId);
-
     }
 
+    // Issue #7: Update shopping cart quantity
+    @Transactional
+    public ShoppingCart updateQuantity(int userId, int productId, int quantity) {
+        // Validate that the quantity is positive
+        if (quantity <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Quantity must be greater than zero");
+        }
+
+        // Find the product in the current user's cart
+        CartItem cartItem = shoppingCartRepository
+                .findByUserIdAndProductId(userId, productId);
+
+        // Verify that the item exists in the cart
+        if (cartItem == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Product not found in cart");
+        }
+
+        // Replace the existing quantity
+        cartItem.setQuantity(quantity);
+
+        // Save changes to the database
+        shoppingCartRepository.save(cartItem);
+
+        // Return the updated shopping cart
+        return getByUserId(userId);
+    }
 }

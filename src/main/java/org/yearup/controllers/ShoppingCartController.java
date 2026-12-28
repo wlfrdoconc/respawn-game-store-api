@@ -7,6 +7,11 @@ import org.yearup.service.UserService;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
+// Reads JSON request data as key-value pairs
+import java.util.Map;
+// Throws exceptions with specific HTTP status codes and error messages.
+import org.springframework.web.server.ResponseStatusException;
+
 
 import java.security.Principal;
 
@@ -29,7 +34,7 @@ public class ShoppingCartController
     }
 
 
-    // each method in this controller requires a Principal object as a parameter
+    // Issue #5: Retrieve shopping cart
     @GetMapping
     public ShoppingCart getCart(Principal principal)
     {
@@ -44,7 +49,7 @@ public class ShoppingCartController
         return shoppingCartService.getByUserId(userId);
     }
 
-    // TODO #6: Add a product to the cart
+    // Issue #6: Add a product to the cart
     // POST /cart/products/{productId}
     @PostMapping("/products/{productId}")
     @ResponseStatus(HttpStatus.CREATED)
@@ -64,13 +69,33 @@ public class ShoppingCartController
 
     }
 
-    // Return updated cart with 201 Created
+    // Issue #7: Update shopping cart product quantity
+    @PutMapping("/products/{productId}")
+    public ShoppingCart updateQuantity(
+            @PathVariable int productId,
+            @RequestBody(required = false) Map<String, Object> body,
+            Principal principal)
+    {
+        // Validate that the request contains an integer quantity
+        if (body == null || !(body.get("quantity") instanceof Integer)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A valid integer quantity is required");
+        }
 
+        // Retrieve the requested quantity
+        int quantity = (Integer) body.get("quantity");
 
-    // TODO #7: Update product quantity
-    // PUT /cart/products/{productId}
-    // Return updated cart with 200 OK
+        // Get the currently logged-in user
+        String userName = principal.getName();
 
+        // Retrieve the user's ID
+        User user = userService.getByUserName(userName);
+        int userId = user.getId();
+
+        // Update quantity and return the shopping cart
+        return shoppingCartService.updateQuantity(userId, productId, quantity);
+    }
 
     // TODO #8: Clear the current user's shopping cart
     // DELETE /cart

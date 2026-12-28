@@ -7,6 +7,7 @@ import org.yearup.service.ShoppingCartService;
 import org.yearup.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.Map;
 
 import java.security.Principal;
 
@@ -111,5 +112,124 @@ class ShoppingCartControllerTest
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
 
         verify(shoppingCartService).addProduct(1, 999);
+    }
+
+    // Issue #7: Successfully update product quantity
+    @Test
+    void updateQuantity_shouldReturnUpdatedCart()
+    {
+        // Arrange
+        ShoppingCartService shoppingCartService =
+                mock(ShoppingCartService.class);
+
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+        User user = mock(User.class);
+
+        ShoppingCartController controller =
+                new ShoppingCartController(shoppingCartService, userService);
+
+        ShoppingCart expectedCart = new ShoppingCart();
+
+        when(principal.getName()).thenReturn("user");
+        when(userService.getByUserName("user")).thenReturn(user);
+        when(user.getId()).thenReturn(1);
+
+        when(shoppingCartService.updateQuantity(1, 15, 5))
+                .thenReturn(expectedCart);
+
+        Map<String, Object> body = Map.of("quantity", 5);
+
+        // Act
+        ShoppingCart result =
+                controller.updateQuantity(15, body, principal);
+
+        // Assert
+        assertSame(expectedCart, result);
+
+        verify(userService).getByUserName("user");
+        verify(shoppingCartService).updateQuantity(1, 15, 5);
+    }
+
+    // Issue #7: Reject a missing quantity
+    @Test
+    void updateQuantity_shouldRejectMissingQuantity()
+    {
+        // Arrange
+        ShoppingCartService shoppingCartService =
+                mock(ShoppingCartService.class);
+
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+
+        ShoppingCartController controller =
+                new ShoppingCartController(shoppingCartService, userService);
+
+        Map<String, Object> body = Map.of();
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.updateQuantity(15, body, principal)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verifyNoInteractions(shoppingCartService);
+    }
+
+    // Issue #7: Reject decimal quantity
+    @Test
+    void updateQuantity_shouldRejectDecimalQuantity()
+    {
+        // Arrange
+        ShoppingCartService shoppingCartService =
+                mock(ShoppingCartService.class);
+
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+
+        ShoppingCartController controller =
+                new ShoppingCartController(shoppingCartService, userService);
+
+        Map<String, Object> body = Map.of("quantity", 2.5);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.updateQuantity(15, body, principal)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verifyNoInteractions(shoppingCartService);
+    }
+
+    // Issue #7: Reject a missing request body
+    @Test
+    void updateQuantity_shouldRejectMissingRequestBody()
+    {
+        // Arrange
+        ShoppingCartService shoppingCartService =
+                mock(ShoppingCartService.class);
+
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+
+        ShoppingCartController controller =
+                new ShoppingCartController(shoppingCartService, userService);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.updateQuantity(15, null, principal)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verifyNoInteractions(shoppingCartService);
     }
 }

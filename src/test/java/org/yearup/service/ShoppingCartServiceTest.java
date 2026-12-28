@@ -234,4 +234,166 @@ class ShoppingCartServiceTest
         verify(productService).getById(999);
         verifyNoInteractions(repository);
     }
+
+    // Issue #7: Replace the existing product quantity
+    @Test
+    void updateQuantity_shouldReplaceExistingQuantity()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service =
+                new ShoppingCartService(repository, productService);
+
+        CartItem cartItem = new CartItem();
+        cartItem.setUserId(1);
+        cartItem.setProductId(15);
+        cartItem.setQuantity(2);
+
+        Product product = mock(Product.class);
+
+        when(product.getProductId()).thenReturn(15);
+        when(product.getPrice()).thenReturn(new BigDecimal("39.99"));
+
+        when(repository.findByUserIdAndProductId(1, 15))
+                .thenReturn(cartItem);
+
+        when(repository.findByUserId(1))
+                .thenReturn(List.of(cartItem));
+
+        when(productService.getById(15)).thenReturn(product);
+
+        // Act
+        ShoppingCart result = service.updateQuantity(1, 15, 5);
+
+        // Assert
+        assertEquals(5, cartItem.getQuantity());
+        assertEquals(5, result.get(15).getQuantity());
+        assertEquals(new BigDecimal("199.95"), result.getTotal());
+
+        verify(repository).save(cartItem);
+    }
+
+    // Issue #7: Reject zero quantity
+    @Test
+    void updateQuantity_shouldRejectZeroQuantity()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service =
+                new ShoppingCartService(repository, productService);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.updateQuantity(1, 15, 0)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verifyNoInteractions(repository);
+    }
+
+    // Issue #7: Reject negative quantity
+    @Test
+    void updateQuantity_shouldRejectNegativeQuantity()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service =
+                new ShoppingCartService(repository, productService);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.updateQuantity(1, 15, -1)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verifyNoInteractions(repository);
+    }
+
+    // Issue #7: Reject a product that is not in the user's cart
+    @Test
+    void updateQuantity_shouldRejectMissingCartItem()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service =
+                new ShoppingCartService(repository, productService);
+
+        when(repository.findByUserIdAndProductId(1, 999))
+                .thenReturn(null);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.updateQuantity(1, 999, 5)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        verify(repository).findByUserIdAndProductId(1, 999);
+        verify(repository, never()).save(any(CartItem.class));
+    }
+
+    // Issue #7: Verify user isolation when updating quantities
+    @Test
+    void updateQuantity_shouldKeepUserCartsSeparate()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service = new ShoppingCartService(repository, productService);
+
+        CartItem firstItem = new CartItem();
+        firstItem.setUserId(1);
+        firstItem.setProductId(15);
+        firstItem.setQuantity(2);
+
+        CartItem secondItem = new CartItem();
+        secondItem.setUserId(2);
+        secondItem.setProductId(15);
+        secondItem.setQuantity(3);
+
+        Product product = mock(Product.class);
+
+        when(product.getProductId()).thenReturn(15);
+        when(product.getPrice()).thenReturn(new BigDecimal("39.99"));
+
+        when(repository.findByUserIdAndProductId(1, 15))
+                .thenReturn(firstItem);
+
+        when(repository.findByUserId(1))
+                .thenReturn(List.of(firstItem));
+
+        when(repository.findByUserId(2))
+                .thenReturn(List.of(secondItem));
+
+        when(productService.getById(15)).thenReturn(product);
+
+        // Act
+        ShoppingCart firstCart = service.updateQuantity(1, 15, 5);
+        ShoppingCart secondCart = service.getByUserId(2);
+
+        // Assert
+        assertEquals(5, firstCart.get(15).getQuantity());
+        assertEquals(3, secondCart.get(15).getQuantity());
+
+        verify(repository).findByUserIdAndProductId(1, 15);
+        verify(repository).save(same(firstItem));
+        verify(repository, never()).save(same(secondItem));
+    }
 }
