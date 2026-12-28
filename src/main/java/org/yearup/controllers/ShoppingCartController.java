@@ -6,6 +6,7 @@ import org.yearup.service.ShoppingCartService;
 import org.yearup.service.UserService;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.HttpStatus;
 
 import java.security.Principal;
 
@@ -45,6 +46,24 @@ public class ShoppingCartController
 
     // TODO #6: Add a product to the cart
     // POST /cart/products/{productId}
+    @PostMapping("/products/{productId}")
+    @ResponseStatus(HttpStatus.CREATED)
+
+    // Add a product to the current user's shopping cart
+    public ShoppingCart addProduct(@PathVariable int productId, Principal principal) {
+
+        // Get the currently logged-in user
+        String userName = principal.getName();
+
+        // Retrieve the user's ID
+        User user = userService.getByUserName(userName);
+        int userId = user.getId();
+
+        // Add the product and return the updated cart
+        return shoppingCartService.addProduct(userId, productId);
+
+    }
+
     // Return updated cart with 201 Created
 
 

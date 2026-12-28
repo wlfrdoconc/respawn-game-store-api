@@ -5,6 +5,10 @@ import org.yearup.models.CartItem;
 import org.yearup.models.Product;
 import org.yearup.models.ShoppingCart;
 import org.yearup.repository.ShoppingCartRepository;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.ArrayList;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -121,5 +125,113 @@ class ShoppingCartServiceTest
 
         verify(repository).findByUserId(1);
         verify(repository).findByUserId(2);
+    }
+
+    // Issue #6: Add a new product to the shopping cart
+    @Test
+    void addProduct_shouldAddNewProduct() {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service = new ShoppingCartService(repository, productService);
+
+        Product product = mock(Product.class);
+        List<CartItem> cartItems = new ArrayList<>();
+
+        when(product.getProductId()).thenReturn(15);
+        when(product.getPrice()).thenReturn(new BigDecimal("39.99"));
+
+        when(productService.getById(15)).thenReturn(product);
+        when(repository.findByUserIdAndProductId(1, 15)).thenReturn(null);
+        when(repository.findByUserId(1)).thenReturn(cartItems);
+
+        // Simulate saving the new cart item to the database
+        doAnswer(invocation -> {
+            CartItem item = invocation.getArgument(0);
+            cartItems.add(item);
+            return item;
+        }).when(repository).save(any(CartItem.class));
+
+        // Act
+        ShoppingCart result = service.addProduct(1, 15);
+
+        // Assert
+        ArgumentCaptor<CartItem> captor = ArgumentCaptor.forClass(CartItem.class);
+
+        verify(repository).save(captor.capture());
+
+        CartItem savedItem = captor.getValue();
+
+        assertEquals(1, savedItem.getUserId());
+        assertEquals(15, savedItem.getProductId());
+        assertEquals(1, savedItem.getQuantity());
+
+        assertTrue(result.contains(15));
+        assertEquals(1, result.get(15).getQuantity());
+        assertEquals(new BigDecimal("39.99"), result.getTotal());
+    }
+
+    // Issue #6: Increment an existing product's quantity
+    @Test
+    void addProduct_shouldIncrementExistingQuantity()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service = new ShoppingCartService(repository, productService);
+
+        CartItem existingItem = new CartItem();
+        existingItem.setUserId(1);
+        existingItem.setProductId(15);
+        existingItem.setQuantity(2);
+
+        Product product = mock(Product.class);
+
+        when(product.getProductId()).thenReturn(15);
+        when(product.getPrice()).thenReturn(new BigDecimal("39.99"));
+
+        when(productService.getById(15)).thenReturn(product);
+        when(repository.findByUserIdAndProductId(1, 15))
+                .thenReturn(existingItem);
+        when(repository.findByUserId(1))
+                .thenReturn(List.of(existingItem));
+
+        // Act
+        ShoppingCart result = service.addProduct(1, 15);
+
+        // Assert
+        assertEquals(3, existingItem.getQuantity());
+        assertEquals(1, result.getItems().size());
+        assertEquals(3, result.get(15).getQuantity());
+        assertEquals(new BigDecimal("119.97"), result.getTotal());
+
+        verify(repository).save(existingItem);
+    }
+
+    // Issue #6: Reject a nonexistent product
+    @Test
+    void addProduct_shouldThrowExceptionWhenProductNotFound()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service = new ShoppingCartService(repository, productService);
+
+        when(productService.getById(999)).thenReturn(null);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.addProduct(1, 999)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        verify(productService).getById(999);
+        verifyNoInteractions(repository);
     }
 }

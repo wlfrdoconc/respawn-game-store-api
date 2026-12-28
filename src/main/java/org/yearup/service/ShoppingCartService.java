@@ -6,6 +6,13 @@ import org.yearup.repository.ShoppingCartRepository;
 import org.yearup.models.CartItem;
 import org.yearup.models.ShoppingCartItem;
 import org.yearup.models.Product;
+// Provides HTTP status codes such as 404, 400, and 200
+import org.springframework.http.HttpStatus;
+// Throws exceptions with a specific HTTP status code and error message
+import org.springframework.web.server.ResponseStatusException;
+// Ensures database operations execute as a single transaction
+import org.springframework.transaction.annotation.Transactional;
+
 
 import java.util.List;
 
@@ -22,6 +29,7 @@ public class ShoppingCartService
         this.productService = productService;
     }
 
+    // Issue #5: Retrieve shopping cart
     public ShoppingCart getByUserId(int userId)
     {
        // Create an empty shopping cart
@@ -49,5 +57,39 @@ public class ShoppingCartService
 
     }
 
-    // add additional methods here
+    // Issue #6: Add product to shopping cart
+    @Transactional
+    public ShoppingCart addProduct(int userId, int productId) {
+
+        // Validate product exists
+        Product product = productService.getById(productId);
+
+        // If product doesn't exist, throw ResponseStatusException
+        if (product == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found");
+        }
+
+        // Check if the product already exists in the user's cart
+        CartItem cartItem = shoppingCartRepository.findByUserIdAndProductId(userId, productId);
+
+        if (cartItem == null) {
+            // Create a new cart item with quantity 1
+            cartItem = new CartItem();
+            cartItem.setUserId(userId);
+            cartItem.setProductId(productId);
+            cartItem.setQuantity(1);
+        }
+        else {
+            // If the item already exists in the cart, increment the existing quantity by 1
+            cartItem.setQuantity(cartItem.getQuantity() + 1);
+        }
+
+        // Save changes to the database
+        shoppingCartRepository.save(cartItem);
+
+        // Return the updated shopping cart
+        return getByUserId(userId);
+
+    }
+
 }
