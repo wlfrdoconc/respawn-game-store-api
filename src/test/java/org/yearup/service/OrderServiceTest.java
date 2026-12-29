@@ -2,21 +2,28 @@ package org.yearup.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+
 import org.yearup.models.*;
+import org.yearup.repository.OrderRepository;
+import org.yearup.repository.OrderLineItemRepository;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-// Issue #17: Test checkout validation and order construction
 class OrderServiceTest {
 
     private UserService userService;
     private ShoppingCartService shoppingCartService;
     private ProfileService profileService;
+    private OrderRepository orderRepository;
+    private OrderLineItemRepository orderLineItemRepository;
+
     private OrderService orderService;
 
     private User user;
@@ -30,11 +37,15 @@ class OrderServiceTest {
         userService = mock(UserService.class);
         shoppingCartService = mock(ShoppingCartService.class);
         profileService = mock(ProfileService.class);
+        orderRepository = mock(OrderRepository.class);
+        orderLineItemRepository = mock(OrderLineItemRepository.class);
 
         orderService = new OrderService(
                 userService,
                 shoppingCartService,
-                profileService
+                profileService,
+                orderRepository,
+                orderLineItemRepository
         );
 
         // Create sample user
@@ -56,7 +67,7 @@ class OrderServiceTest {
         product.setName("Elden Ring");
         product.setPrice(new BigDecimal("59.99"));
 
-        // Create shopping cart with two copies of Elden Ring
+        // Create sample shopping cart
         ShoppingCartItem item = new ShoppingCartItem();
         item.setProduct(product);
         item.setQuantity(2);
@@ -75,14 +86,12 @@ class OrderServiceTest {
                 .thenReturn(profile);
     }
 
-    // Test 1: Successfully construct an order
+    // Issue #17: Successfully construct an order
     @Test
     void buildOrder_shouldConstructValidOrder() {
 
-        // Act
         Order actual = orderService.buildOrder("user");
 
-        // Assert order information
         assertNotNull(actual);
         assertEquals(1, actual.getUserId());
         assertNotNull(actual.getDate());
@@ -92,27 +101,23 @@ class OrderServiceTest {
         assertEquals("95035", actual.getZip());
         assertEquals(BigDecimal.ZERO, actual.getShippingAmount());
 
-        // Assert order line item information
         assertEquals(1, actual.getLineItems().size());
 
-        OrderLineItem lineItem = actual.getLineItems().get(0);
+        OrderLineItem item = actual.getLineItems().get(0);
 
-        assertEquals(1, lineItem.getProduct().getProductId());
-        assertEquals(2, lineItem.getQuantity());
-        assertEquals(new BigDecimal("59.99"),
-                lineItem.getSalesPrice());
-        assertEquals(BigDecimal.ZERO, lineItem.getDiscount());
+        assertEquals(1, item.getProduct().getProductId());
+        assertEquals(2, item.getQuantity());
+        assertEquals(new BigDecimal("59.99"), item.getSalesPrice());
+        assertEquals(BigDecimal.ZERO, item.getDiscount());
 
-        // Verify current user's information was retrieved
         verify(userService).getByUserName("user");
         verify(shoppingCartService).getByUserId(1);
         verify(profileService).getByUserId(1);
 
-        // Cart should not be cleared during order construction
         verify(shoppingCartService, never()).clearCart(anyInt());
     }
 
-    // Test 2: Reject an empty shopping cart
+    // Issue #17: Reject empty shopping cart
     @Test
     void buildOrder_shouldRejectEmptyCart() {
 
@@ -133,7 +138,7 @@ class OrderServiceTest {
         verifyNoInteractions(profileService);
     }
 
-    // Test 3: Reject incomplete shipping information
+    // Issue #17: Reject incomplete shipping information
     @Test
     void buildOrder_shouldRejectIncompleteShippingDetails() {
 
@@ -151,7 +156,7 @@ class OrderServiceTest {
                 exception.getReason());
     }
 
-    // Test 4: Reject an unknown user
+    // Issue #17: Reject unknown user
     @Test
     void buildOrder_shouldRejectUnknownUser() {
 
@@ -166,13 +171,12 @@ class OrderServiceTest {
         assertEquals(HttpStatus.UNAUTHORIZED,
                 exception.getStatusCode());
 
-        assertEquals("User not found",
-                exception.getReason());
+        assertEquals("User not found", exception.getReason());
 
         verifyNoInteractions(shoppingCartService, profileService);
     }
 
-    // Test 5: Reject an unauthenticated user
+    // Issue #17: Reject unauthenticated user
     @Test
     void buildOrder_shouldRejectUnauthenticatedUser() {
 
@@ -189,5 +193,108 @@ class OrderServiceTest {
                 shoppingCartService,
                 profileService
         );
+    }
+
+    // Issue #21: Save order and clear the authenticated user's cart
+    @Test
+    void checkout_shouldSaveOrderAndClearCart() {
+
+        when(orderRepository.saveAndFlush(any(Order.class)))
+                .thenAnswer(invocation -> {
+
+                    Order order = invocation.getArgument(0);
+                    order.setOrderId(100);
+
+                    return order;
+                });
+
+        when(orderLineItemRepository.saveAllAndFlush(anyList()))
+                .thenAnswer(invocation -> {
+
+                    List<OrderLineItem> items =
+                            invocation.getArgument(0);
+
+                    items.get(0).setOrderLineItemId(1);
+
+                    return items;
+                });
+
+        Order actual = orderService.checkout("user");
+
+        assertEquals(100, actual.getOrderId());
+        assertEquals(1, actual.getUserId());
+        assertEquals(1, actual.getLineItems().size());
+
+        OrderLineItem item = actual.getLineItems().get(0);
+
+        assertEquals(100, item.getOrderId());
+        assertEquals(2, item.getQuantity());
+        assertEquals(new BigDecimal("59.99"), item.getSalesPrice());
+
+        // Verify the operations occurred in the correct order
+        InOrder executionOrder = inOrder(
+                orderRepository,
+                orderLineItemRepository,
+                shoppingCartService
+        );
+
+        executionOrder.verify(orderRepository)
+                .saveAndFlush(any(Order.class));
+
+        executionOrder.verify(orderLineItemRepository)
+                .saveAllAndFlush(anyList());
+
+        executionOrder.verify(shoppingCartService)
+                .clearCart(1);
+
+        // Verify the cart is cleared only for the current user
+        verify(shoppingCartService, times(1)).clearCart(anyInt());
+    }
+
+    // Issue #21: Do not clear cart if line item persistence fails
+    @Test
+    void checkout_shouldNotClearCartWhenSavingItemsFails() {
+
+        when(orderRepository.saveAndFlush(any(Order.class)))
+                .thenAnswer(invocation -> {
+
+                    Order order = invocation.getArgument(0);
+                    order.setOrderId(100);
+
+                    return order;
+                });
+
+        when(orderLineItemRepository.saveAllAndFlush(anyList()))
+                .thenThrow(new RuntimeException("Database error"));
+
+        assertThrows(
+                RuntimeException.class,
+                () -> orderService.checkout("user")
+        );
+
+        verify(shoppingCartService, never()).clearCart(anyInt());
+    }
+
+    // Issue #21: Reject invalid checkout before database writes
+    @Test
+    void checkout_shouldNotPersistEmptyCart() {
+
+        when(shoppingCartService.getByUserId(1))
+                .thenReturn(new ShoppingCart());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.checkout("user")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST,
+                exception.getStatusCode());
+
+        verifyNoInteractions(
+                orderRepository,
+                orderLineItemRepository
+        );
+
+        verify(shoppingCartService, never()).clearCart(anyInt());
     }
 }

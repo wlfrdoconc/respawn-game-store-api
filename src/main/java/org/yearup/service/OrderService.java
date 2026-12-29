@@ -3,7 +3,11 @@ package org.yearup.service;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
+
 import org.yearup.models.*;
+import org.yearup.repository.OrderRepository;
+import org.yearup.repository.OrderLineItemRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -16,20 +20,26 @@ public class OrderService {
     private final UserService userService;
     private final ShoppingCartService shoppingCartService;
     private final ProfileService profileService;
+    private final OrderRepository orderRepository;
+    private final OrderLineItemRepository orderLineItemRepository;
 
     public OrderService(UserService userService,
                         ShoppingCartService shoppingCartService,
-                        ProfileService profileService) {
+                        ProfileService profileService,
+                        OrderRepository orderRepository,
+                        OrderLineItemRepository orderLineItemRepository) {
 
         this.userService = userService;
         this.shoppingCartService = shoppingCartService;
         this.profileService = profileService;
+        this.orderRepository = orderRepository;
+        this.orderLineItemRepository = orderLineItemRepository;
     }
 
     // Issue #17: Validate checkout and construct an order
     public Order buildOrder(String username) {
 
-        // Retrieve the authenticated user
+        // Validate authentication
         if (username == null || username.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Authentication required");
@@ -59,6 +69,7 @@ public class OrderService {
 
         // Construct the order
         Order order = new Order();
+
         order.setUserId(userId);
         order.setDate(LocalDateTime.now());
         order.setAddress(profile.getAddress());
@@ -85,6 +96,35 @@ public class OrderService {
         order.setLineItems(lineItems);
 
         return order;
+    }
+
+    // Issue #21: Persist checkout and clear cart atomically
+    @Transactional
+    public Order checkout(String username) {
+
+        // Validate and construct the order
+        Order order = buildOrder(username);
+
+        // Save the order and obtain its generated ID
+        Order savedOrder = orderRepository.saveAndFlush(order);
+
+        List<OrderLineItem> lineItems = order.getLineItems();
+
+        // Associate each line item with the saved order
+        for (OrderLineItem lineItem : lineItems) {
+            lineItem.setOrderId(savedOrder.getOrderId());
+        }
+
+        // Save all order line items
+        List<OrderLineItem> savedLineItems =
+                orderLineItemRepository.saveAllAndFlush(lineItems);
+
+        savedOrder.setLineItems(savedLineItems);
+
+        // Clear only the authenticated user's cart
+        shoppingCartService.clearCart(savedOrder.getUserId());
+
+        return savedOrder;
     }
 
     // Issue #17: Validate required shipping details
