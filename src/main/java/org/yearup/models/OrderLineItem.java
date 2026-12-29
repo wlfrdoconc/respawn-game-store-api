@@ -1,9 +1,9 @@
 package org.yearup.models;
 
 import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 
+// Issue #30: Design and implement order line item entity
 @Entity
 @Table(name = "order_line_items")
 public class OrderLineItem {
@@ -31,5 +31,53 @@ public class OrderLineItem {
     private BigDecimal discount = BigDecimal.ZERO;
 
     public OrderLineItem() {
+    }
+
+    public int getOrderLineItemId() {
+        return orderLineItemId;
+    }
+
+    public void setOrderLineItemId(int orderLineItemId) {
+        this.orderLineItemId = orderLineItemId;
+    }
+
+    public int getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(int orderId) {
+        this.orderId = orderId;
+    }
+
+    public Product getProduct() {
+        return product;
+    }
+
+    public void setProduct(Product product) {
+        this.product = product;
+    }
+
+    public BigDecimal getSalesPrice() {
+        return salesPrice;
+    }
+
+    public void setSalesPrice(BigDecimal salesPrice) {
+        this.salesPrice = salesPrice;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(int quantity) {
+        this.quantity = quantity;
+    }
+
+    public BigDecimal getDiscount() {
+        return discount;
+    }
+
+    public void setDiscount(BigDecimal discount) {
+        this.discount = discount;
     }
 }
