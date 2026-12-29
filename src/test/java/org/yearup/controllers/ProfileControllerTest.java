@@ -149,4 +149,115 @@ class ProfileControllerTest
 
         verify(profileService).getByUserId(1);
     }
+
+    // Issue #20: Update the authenticated user's profile
+    @Test
+    void updateProfile_shouldUpdateCurrentUsersProfile()
+    {
+        // Arrange
+        ProfileService profileService = mock(ProfileService.class);
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+        User user = mock(User.class);
+
+        ProfileController controller =
+                new ProfileController(profileService, userService);
+
+        Profile request = new Profile();
+        request.setUserId(2);
+        request.setFirstName("Test");
+
+        Profile expected = new Profile();
+        expected.setUserId(1);
+        expected.setFirstName("Test");
+
+        when(principal.getName()).thenReturn("testuser");
+        when(userService.getByUserName("testuser")).thenReturn(user);
+        when(user.getId()).thenReturn(1);
+
+        when(profileService.update(1, request)).thenReturn(expected);
+
+        // Act
+        Profile result = controller.updateProfile(request, principal);
+
+        // Assert
+        assertSame(expected, result);
+        assertEquals(1, result.getUserId());
+        assertEquals("Test", result.getFirstName());
+
+        verify(profileService).update(1, request);
+        verify(profileService, never()).update(eq(2), any(Profile.class));
+    }
+
+    // Issue #20: Handle invalid profile input
+    @Test
+    void updateProfile_shouldThrowExceptionWhenInputIsInvalid()
+    {
+        // Arrange
+        ProfileService profileService = mock(ProfileService.class);
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+        User user = mock(User.class);
+
+        ProfileController controller =
+                new ProfileController(profileService, userService);
+
+        Profile request = new Profile();
+        request.setFirstName(null);
+
+        when(principal.getName()).thenReturn("testuser");
+        when(userService.getByUserName("testuser")).thenReturn(user);
+        when(user.getId()).thenReturn(1);
+
+        when(profileService.update(1, request))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "First name contains an invalid value"));
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.updateProfile(request, principal)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verify(profileService).update(1, request);
+    }
+
+    // Issue #20: Handle a missing profile
+    @Test
+    void updateProfile_shouldThrowExceptionWhenProfileNotFound()
+    {
+        // Arrange
+        ProfileService profileService = mock(ProfileService.class);
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+        User user = mock(User.class);
+
+        ProfileController controller =
+                new ProfileController(profileService, userService);
+
+        Profile request = new Profile();
+
+        when(principal.getName()).thenReturn("testuser");
+        when(userService.getByUserName("testuser")).thenReturn(user);
+        when(user.getId()).thenReturn(1);
+
+        when(profileService.update(1, request))
+                .thenThrow(new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Profile not found"));
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> controller.updateProfile(request, principal)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        verify(profileService).update(1, request);
+    }
 }

@@ -127,4 +127,159 @@ class ProfileServiceTest
 
         verify(repository).save(profile);
     }
+
+    // Issue #20: Update an existing profile
+    @Test
+    void update_shouldSaveUpdatedProfile()
+    {
+        // Arrange
+        ProfileRepository repository = mock(ProfileRepository.class);
+        ProfileService service = new ProfileService(repository);
+
+        Profile existing = new Profile();
+        existing.setUserId(1);
+
+        Profile updated = new Profile(
+                1, "Test", "User", "408-555-0100",
+                "test@example.com", "123 Test Street",
+                "San Jose", "CA", "95112");
+
+        when(repository.findById(1))
+                .thenReturn(Optional.of(existing));
+
+        when(repository.save(existing)).thenReturn(existing);
+
+        // Act
+        Profile result = service.update(1, updated);
+
+        // Assert
+        assertEquals(1, result.getUserId());
+        assertEquals("Test", result.getFirstName());
+        assertEquals("User", result.getLastName());
+        assertEquals("408-555-0100", result.getPhone());
+        assertEquals("test@example.com", result.getEmail());
+        assertEquals("123 Test Street", result.getAddress());
+        assertEquals("San Jose", result.getCity());
+        assertEquals("CA", result.getState());
+        assertEquals("95112", result.getZip());
+
+        verify(repository).save(existing);
+    }
+
+    // Issue #20: Prevent changes to profile ownership
+    @Test
+    void update_shouldIgnoreSuppliedUserId()
+    {
+        // Arrange
+        ProfileRepository repository = mock(ProfileRepository.class);
+        ProfileService service = new ProfileService(repository);
+
+        Profile existing = new Profile();
+        existing.setUserId(1);
+
+        Profile updated = new Profile();
+        updated.setUserId(2);
+        updated.setFirstName("Updated");
+
+        when(repository.findById(1))
+                .thenReturn(Optional.of(existing));
+
+        when(repository.save(existing)).thenReturn(existing);
+
+        // Act
+        Profile result = service.update(1, updated);
+
+        // Assert
+        assertEquals(1, result.getUserId());
+        assertEquals("Updated", result.getFirstName());
+
+        verify(repository).findById(1);
+        verify(repository, never()).findById(2);
+        verify(repository).save(existing);
+    }
+
+    // Issue #20: Reject null profile fields
+    @Test
+    void update_shouldRejectNullFields()
+    {
+        // Arrange
+        ProfileRepository repository = mock(ProfileRepository.class);
+        ProfileService service = new ProfileService(repository);
+
+        Profile existing = new Profile();
+        existing.setUserId(1);
+        existing.setFirstName("Original");
+
+        Profile updated = new Profile();
+        updated.setFirstName(null);
+
+        when(repository.findById(1))
+                .thenReturn(Optional.of(existing));
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.update(1, updated)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Original", existing.getFirstName());
+
+        verify(repository, never()).save(any(Profile.class));
+    }
+
+    // Issue #20: Reject fields exceeding the maximum length
+    @Test
+    void update_shouldRejectFieldsExceedingMaximumLength()
+    {
+        // Arrange
+        ProfileRepository repository = mock(ProfileRepository.class);
+        ProfileService service = new ProfileService(repository);
+
+        Profile existing = new Profile();
+        existing.setUserId(1);
+
+        Profile updated = new Profile();
+        updated.setFirstName("A".repeat(256));
+
+        when(repository.findById(1))
+                .thenReturn(Optional.of(existing));
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.update(1, updated)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verify(repository, never()).save(any(Profile.class));
+    }
+
+    // Issue #20: Handle a nonexistent profile
+    @Test
+    void update_shouldThrowExceptionWhenProfileNotFound()
+    {
+        // Arrange
+        ProfileRepository repository = mock(ProfileRepository.class);
+        ProfileService service = new ProfileService(repository);
+
+        Profile updated = new Profile();
+
+        when(repository.findById(999))
+                .thenReturn(Optional.empty());
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.update(999, updated)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        verify(repository, never()).save(any(Profile.class));
+    }
 }
