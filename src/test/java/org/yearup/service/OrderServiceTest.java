@@ -1,0 +1,300 @@
+package org.yearup.service;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import org.yearup.models.*;
+import org.yearup.repository.OrderRepository;
+import org.yearup.repository.OrderLineItemRepository;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class OrderServiceTest {
+
+    private UserService userService;
+    private ShoppingCartService shoppingCartService;
+    private ProfileService profileService;
+    private OrderRepository orderRepository;
+    private OrderLineItemRepository orderLineItemRepository;
+
+    private OrderService orderService;
+
+    private User user;
+    private Profile profile;
+    private ShoppingCart cart;
+    private Product product;
+
+    @BeforeEach
+    void setUp() {
+
+        userService = mock(UserService.class);
+        shoppingCartService = mock(ShoppingCartService.class);
+        profileService = mock(ProfileService.class);
+        orderRepository = mock(OrderRepository.class);
+        orderLineItemRepository = mock(OrderLineItemRepository.class);
+
+        orderService = new OrderService(
+                userService,
+                shoppingCartService,
+                profileService,
+                orderRepository,
+                orderLineItemRepository
+        );
+
+        // Create sample user
+        user = new User(
+                1, "user", "password", "ROLE_USER"
+        );
+
+        // Create sample shipping profile
+        profile = new Profile();
+        profile.setUserId(1);
+        profile.setAddress("123 Main Street");
+        profile.setCity("Milpitas");
+        profile.setState("CA");
+        profile.setZip("95035");
+
+        // Create sample product
+        product = new Product();
+        product.setProductId(1);
+        product.setName("Elden Ring");
+        product.setPrice(new BigDecimal("59.99"));
+
+        // Create sample shopping cart
+        ShoppingCartItem item = new ShoppingCartItem();
+        item.setProduct(product);
+        item.setQuantity(2);
+        item.setDiscountPercent(BigDecimal.ZERO);
+
+        cart = new ShoppingCart();
+        cart.add(item);
+
+        when(userService.getByUserName("user"))
+                .thenReturn(user);
+
+        when(shoppingCartService.getByUserId(1))
+                .thenReturn(cart);
+
+        when(profileService.getByUserId(1))
+                .thenReturn(profile);
+    }
+
+    // Issue #17: Successfully construct an order
+    @Test
+    void buildOrder_shouldConstructValidOrder() {
+
+        Order actual = orderService.buildOrder("user");
+
+        assertNotNull(actual);
+        assertEquals(1, actual.getUserId());
+        assertNotNull(actual.getDate());
+        assertEquals("123 Main Street", actual.getAddress());
+        assertEquals("Milpitas", actual.getCity());
+        assertEquals("CA", actual.getState());
+        assertEquals("95035", actual.getZip());
+        assertEquals(BigDecimal.ZERO, actual.getShippingAmount());
+
+        assertEquals(1, actual.getLineItems().size());
+
+        OrderLineItem item = actual.getLineItems().get(0);
+
+        assertEquals(1, item.getProduct().getProductId());
+        assertEquals(2, item.getQuantity());
+        assertEquals(new BigDecimal("59.99"), item.getSalesPrice());
+        assertEquals(BigDecimal.ZERO, item.getDiscount());
+
+        verify(userService).getByUserName("user");
+        verify(shoppingCartService).getByUserId(1);
+        verify(profileService).getByUserId(1);
+
+        verify(shoppingCartService, never()).clearCart(anyInt());
+    }
+
+    // Issue #17: Reject empty shopping cart
+    @Test
+    void buildOrder_shouldRejectEmptyCart() {
+
+        when(shoppingCartService.getByUserId(1))
+                .thenReturn(new ShoppingCart());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.buildOrder("user")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST,
+                exception.getStatusCode());
+
+        assertEquals("Shopping cart is empty",
+                exception.getReason());
+
+        verifyNoInteractions(profileService);
+    }
+
+    // Issue #17: Reject incomplete shipping information
+    @Test
+    void buildOrder_shouldRejectIncompleteShippingDetails() {
+
+        profile.setAddress("");
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.buildOrder("user")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST,
+                exception.getStatusCode());
+
+        assertEquals("Complete shipping information is required",
+                exception.getReason());
+    }
+
+    // Issue #17: Reject unknown user
+    @Test
+    void buildOrder_shouldRejectUnknownUser() {
+
+        when(userService.getByUserName("unknown"))
+                .thenReturn(null);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.buildOrder("unknown")
+        );
+
+        assertEquals(HttpStatus.UNAUTHORIZED,
+                exception.getStatusCode());
+
+        assertEquals("User not found", exception.getReason());
+
+        verifyNoInteractions(shoppingCartService, profileService);
+    }
+
+    // Issue #17: Reject unauthenticated user
+    @Test
+    void buildOrder_shouldRejectUnauthenticatedUser() {
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.buildOrder(null)
+        );
+
+        assertEquals(HttpStatus.UNAUTHORIZED,
+                exception.getStatusCode());
+
+        verifyNoInteractions(
+                userService,
+                shoppingCartService,
+                profileService
+        );
+    }
+
+    // Issue #21: Save order and clear the authenticated user's cart
+    @Test
+    void checkout_shouldSaveOrderAndClearCart() {
+
+        when(orderRepository.saveAndFlush(any(Order.class)))
+                .thenAnswer(invocation -> {
+
+                    Order order = invocation.getArgument(0);
+                    order.setOrderId(100);
+
+                    return order;
+                });
+
+        when(orderLineItemRepository.saveAllAndFlush(anyList()))
+                .thenAnswer(invocation -> {
+
+                    List<OrderLineItem> items =
+                            invocation.getArgument(0);
+
+                    items.get(0).setOrderLineItemId(1);
+
+                    return items;
+                });
+
+        Order actual = orderService.checkout("user");
+
+        assertEquals(100, actual.getOrderId());
+        assertEquals(1, actual.getUserId());
+        assertEquals(1, actual.getLineItems().size());
+
+        OrderLineItem item = actual.getLineItems().get(0);
+
+        assertEquals(100, item.getOrderId());
+        assertEquals(2, item.getQuantity());
+        assertEquals(new BigDecimal("59.99"), item.getSalesPrice());
+
+        // Verify the operations occurred in the correct order
+        InOrder executionOrder = inOrder(
+                orderRepository,
+                orderLineItemRepository,
+                shoppingCartService
+        );
+
+        executionOrder.verify(orderRepository)
+                .saveAndFlush(any(Order.class));
+
+        executionOrder.verify(orderLineItemRepository)
+                .saveAllAndFlush(anyList());
+
+        executionOrder.verify(shoppingCartService)
+                .clearCart(1);
+
+        // Verify the cart is cleared only for the current user
+        verify(shoppingCartService, times(1)).clearCart(anyInt());
+    }
+
+    // Issue #21: Do not clear cart if line item persistence fails
+    @Test
+    void checkout_shouldNotClearCartWhenSavingItemsFails() {
+
+        when(orderRepository.saveAndFlush(any(Order.class)))
+                .thenAnswer(invocation -> {
+
+                    Order order = invocation.getArgument(0);
+                    order.setOrderId(100);
+
+                    return order;
+                });
+
+        when(orderLineItemRepository.saveAllAndFlush(anyList()))
+                .thenThrow(new RuntimeException("Database error"));
+
+        assertThrows(
+                RuntimeException.class,
+                () -> orderService.checkout("user")
+        );
+
+        verify(shoppingCartService, never()).clearCart(anyInt());
+    }
+
+    // Issue #21: Reject invalid checkout before database writes
+    @Test
+    void checkout_shouldNotPersistEmptyCart() {
+
+        when(shoppingCartService.getByUserId(1))
+                .thenReturn(new ShoppingCart());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.checkout("user")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST,
+                exception.getStatusCode());
+
+        verifyNoInteractions(
+                orderRepository,
+                orderLineItemRepository
+        );
+
+        verify(shoppingCartService, never()).clearCart(anyInt());
+    }
+}
