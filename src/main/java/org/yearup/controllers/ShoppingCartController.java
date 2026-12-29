@@ -97,8 +97,19 @@ public class ShoppingCartController
         return shoppingCartService.updateQuantity(userId, productId, quantity);
     }
 
-    // TODO #8: Clear the current user's shopping cart
-    // DELETE /cart
-    // Return empty cart with 200 OK
+    // Issue #8: Clear the current user's shopping cart
+    @DeleteMapping
+    public ShoppingCart clearCart(Principal principal)
+    {
+        // Get the currently logged-in user
+        String userName = principal.getName();
+
+        // Retrieve the user's ID
+        User user = userService.getByUserName(userName);
+        int userId = user.getId();
+
+        // Clear and return the user's shopping cart
+        return shoppingCartService.clearCart(userId);
+    }
 
 }

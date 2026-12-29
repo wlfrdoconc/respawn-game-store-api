@@ -232,4 +232,39 @@ class ShoppingCartControllerTest
 
         verifyNoInteractions(shoppingCartService);
     }
+
+    // Issue #8: Clear the current authenticated user's shopping cart
+    @Test
+    void clearCart_shouldClearCurrentUsersCart()
+    {
+        // Arrange
+        ShoppingCartService shoppingCartService =
+                mock(ShoppingCartService.class);
+
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+        User user = mock(User.class);
+
+        ShoppingCartController controller =
+                new ShoppingCartController(shoppingCartService, userService);
+
+        ShoppingCart expectedCart = new ShoppingCart();
+
+        when(principal.getName()).thenReturn("testuser");
+        when(userService.getByUserName("testuser")).thenReturn(user);
+        when(user.getId()).thenReturn(1);
+
+        when(shoppingCartService.clearCart(1))
+                .thenReturn(expectedCart);
+
+        // Act
+        ShoppingCart result = controller.clearCart(principal);
+
+        // Assert
+        assertSame(expectedCart, result);
+        assertTrue(result.getItems().isEmpty());
+
+        verify(userService).getByUserName("testuser");
+        verify(shoppingCartService).clearCart(1);
+    }
 }

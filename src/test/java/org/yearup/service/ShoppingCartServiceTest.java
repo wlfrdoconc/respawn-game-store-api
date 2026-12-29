@@ -396,4 +396,134 @@ class ShoppingCartServiceTest
         verify(repository).save(same(firstItem));
         verify(repository, never()).save(same(secondItem));
     }
+
+    // Issue #8: Clear a populated shopping cart
+    @Test
+    void clearCart_shouldReturnEmptyCart()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service =
+                new ShoppingCartService(repository, productService);
+
+        CartItem cartItem = new CartItem();
+        cartItem.setUserId(1);
+        cartItem.setProductId(15);
+        cartItem.setQuantity(2);
+
+        List<CartItem> cartItems = new ArrayList<>();
+        cartItems.add(cartItem);
+
+        when(repository.findByUserId(1)).thenReturn(cartItems);
+
+        // Simulate deleting the user's cart items from the database
+        doAnswer(invocation -> {
+            cartItems.clear();
+            return null;
+        }).when(repository).deleteByUserId(1);
+
+        // Act
+        ShoppingCart result = service.clearCart(1);
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.getItems().isEmpty());
+        assertTrue(cartItems.isEmpty());
+        assertEquals(BigDecimal.ZERO, result.getTotal());
+
+        verify(repository).deleteByUserId(1);
+        verify(repository).findByUserId(1);
+        verifyNoInteractions(productService);
+    }
+
+    // Issue #8: Verify repeated deletion is safe
+    @Test
+    void clearCart_shouldHandleAlreadyEmptyCart()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service =
+                new ShoppingCartService(repository, productService);
+
+        when(repository.findByUserId(1)).thenReturn(List.of());
+
+        // Act
+        ShoppingCart firstResult = service.clearCart(1);
+        ShoppingCart secondResult = service.clearCart(1);
+
+        // Assert
+        assertTrue(firstResult.getItems().isEmpty());
+        assertTrue(secondResult.getItems().isEmpty());
+
+        assertEquals(BigDecimal.ZERO, firstResult.getTotal());
+        assertEquals(BigDecimal.ZERO, secondResult.getTotal());
+
+        verify(repository, times(2)).deleteByUserId(1);
+        verify(repository, times(2)).findByUserId(1);
+        verifyNoInteractions(productService);
+    }
+
+    // Issue #8: Verify clearing one cart does not affect another user
+    @Test
+    void clearCart_shouldKeepOtherUsersCartsUnchanged()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service =
+                new ShoppingCartService(repository, productService);
+
+        CartItem firstItem = new CartItem();
+        firstItem.setUserId(1);
+        firstItem.setProductId(15);
+        firstItem.setQuantity(2);
+
+        CartItem secondItem = new CartItem();
+        secondItem.setUserId(2);
+        secondItem.setProductId(15);
+        secondItem.setQuantity(1);
+
+        List<CartItem> firstUserItems = new ArrayList<>();
+        firstUserItems.add(firstItem);
+
+        Product product = mock(Product.class);
+
+        when(product.getProductId()).thenReturn(15);
+        when(product.getPrice()).thenReturn(new BigDecimal("39.99"));
+
+        when(repository.findByUserId(1))
+                .thenReturn(firstUserItems);
+
+        when(repository.findByUserId(2))
+                .thenReturn(List.of(secondItem));
+
+        when(productService.getById(15)).thenReturn(product);
+
+        // Simulate deleting only the first user's cart
+        doAnswer(invocation -> {
+            firstUserItems.clear();
+            return null;
+        }).when(repository).deleteByUserId(1);
+
+        // Act
+        ShoppingCart firstCart = service.clearCart(1);
+        ShoppingCart secondCart = service.getByUserId(2);
+
+        // Assert
+        assertTrue(firstCart.getItems().isEmpty());
+        assertEquals(BigDecimal.ZERO, firstCart.getTotal());
+
+        assertEquals(1, secondCart.getItems().size());
+        assertTrue(secondCart.contains(15));
+        assertEquals(1, secondCart.get(15).getQuantity());
+        assertEquals(new BigDecimal("39.99"), secondCart.getTotal());
+
+        verify(repository).deleteByUserId(1);
+        verify(repository, never()).deleteByUserId(2);
+    }
 }

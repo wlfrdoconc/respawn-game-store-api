@@ -119,4 +119,15 @@ public class ShoppingCartService
         // Return the updated shopping cart
         return getByUserId(userId);
     }
+
+    // Issue #8: Clear the current user's shopping cart
+    @Transactional
+    public ShoppingCart clearCart(int userId)
+    {
+        // Delete all cart items belonging to the current user
+        shoppingCartRepository.deleteByUserId(userId);
+
+        // Return the empty shopping cart
+        return getByUserId(userId);
+    }
 }
