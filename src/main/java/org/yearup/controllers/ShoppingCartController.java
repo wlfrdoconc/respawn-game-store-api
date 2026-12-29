@@ -4,43 +4,112 @@ import org.yearup.models.ShoppingCart;
 import org.yearup.models.User;
 import org.yearup.service.ShoppingCartService;
 import org.yearup.service.UserService;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.HttpStatus;
+// Reads JSON request data as key-value pairs
+import java.util.Map;
+// Throws exceptions with specific HTTP status codes and error messages.
+import org.springframework.web.server.ResponseStatusException;
+
 
 import java.security.Principal;
 
 // convert this class to a REST controller
 // only logged in users should have access to these actions
+@RestController
+@RequestMapping("/cart")
+@CrossOrigin
+@PreAuthorize("isAuthenticated()")
+
 public class ShoppingCartController
 {
-    // a shopping cart controller depends on the service layer
+    // Shopping cart controller that depends on the service layer
     private ShoppingCartService shoppingCartService;
     private UserService userService;
 
+    public ShoppingCartController(ShoppingCartService shoppingCartService, UserService userService) {
+        this.shoppingCartService = shoppingCartService;
+        this.userService = userService;
+    }
 
 
-    // each method in this controller requires a Principal object as a parameter
+    // Issue #5: Retrieve shopping cart
+    @GetMapping
     public ShoppingCart getCart(Principal principal)
     {
-        // get the currently logged in username
+        // Get the currently logged-in user
         String userName = principal.getName();
-        // find database user by username
+
+        // Finds database user by username
         User user = userService.getByUserName(userName);
         int userId = user.getId();
 
-        // use the shoppingCartService to get all items in the cart and return the cart
-        return null;
+        // Retrieves the current user's shopping cart
+        return shoppingCartService.getByUserId(userId);
     }
 
-    // add a POST method to add a product to the cart - the url should be
-    // https://localhost:8080/cart/products/15  (15 is the productId to be added)
-    // return the updated cart with status 201 Created
+    // Issue #6: Add a product to the cart
+    // POST /cart/products/{productId}
+    @PostMapping("/products/{productId}")
+    @ResponseStatus(HttpStatus.CREATED)
 
+    // Add a product to the current user's shopping cart
+    public ShoppingCart addProduct(@PathVariable int productId, Principal principal) {
 
-    // add a PUT method to update an existing product in the cart - the url should be
-    // https://localhost:8080/cart/products/15  (15 is the productId to be updated)
-    // the BODY should be a ShoppingCartItem - quantity is the only value that will be updated; return the cart (200 OK)
+        // Get the currently logged-in user
+        String userName = principal.getName();
 
+        // Retrieve the user's ID
+        User user = userService.getByUserName(userName);
+        int userId = user.getId();
 
-    // add a DELETE method to clear all products from the current users cart
-    // https://localhost:8080/cart  - return the (now empty) cart so the front end can refresh it (200 OK)
+        // Add the product and return the updated cart
+        return shoppingCartService.addProduct(userId, productId);
+
+    }
+
+    // Issue #7: Update shopping cart product quantity
+    @PutMapping("/products/{productId}")
+    public ShoppingCart updateQuantity(
+            @PathVariable int productId,
+            @RequestBody(required = false) Map<String, Object> body,
+            Principal principal)
+    {
+        // Validate that the request contains an integer quantity
+        if (body == null || !(body.get("quantity") instanceof Integer)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A valid integer quantity is required");
+        }
+
+        // Retrieve the requested quantity
+        int quantity = (Integer) body.get("quantity");
+
+        // Get the currently logged-in user
+        String userName = principal.getName();
+
+        // Retrieve the user's ID
+        User user = userService.getByUserName(userName);
+        int userId = user.getId();
+
+        // Update quantity and return the shopping cart
+        return shoppingCartService.updateQuantity(userId, productId, quantity);
+    }
+
+    // Issue #8: Clear the current user's shopping cart
+    @DeleteMapping
+    public ShoppingCart clearCart(Principal principal)
+    {
+        // Get the currently logged-in user
+        String userName = principal.getName();
+
+        // Retrieve the user's ID
+        User user = userService.getByUserName(userName);
+        int userId = user.getId();
+
+        // Clear and return the user's shopping cart
+        return shoppingCartService.clearCart(userId);
+    }
 
 }
