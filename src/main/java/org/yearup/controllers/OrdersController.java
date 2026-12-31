@@ -31,6 +31,14 @@ public class OrdersController {
         return orderService.getOrders(principal.getName());
     }
 
+    // GET /orders/preview
+    // Show what checkout would charge, without ordering anything
+    @GetMapping("/preview")
+    public Order previewOrder(Principal principal) {
+
+        return orderService.buildOrder(principal.getName());
+    }
+
     // Issue #21: POST /orders
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

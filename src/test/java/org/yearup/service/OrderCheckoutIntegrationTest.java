@@ -27,7 +27,8 @@ import static org.junit.jupiter.api.Assertions.*;
         UserService.class,
         ShoppingCartService.class,
         ProfileService.class,
-        ProductService.class
+        ProductService.class,
+        SalesTaxService.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class OrderCheckoutIntegrationTest {

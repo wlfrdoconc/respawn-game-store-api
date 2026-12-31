@@ -2,6 +2,7 @@ package org.yearup.models;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 // Issue #30: Design and implement order line item entity
 @Entity
@@ -79,5 +80,13 @@ public class OrderLineItem {
 
     public void setDiscount(BigDecimal discount) {
         this.discount = discount;
+    }
+
+    // Worked out the same way as in the shopping cart
+    public BigDecimal getLineTotal() {
+        BigDecimal full = salesPrice.multiply(BigDecimal.valueOf(quantity));
+
+        return full.subtract(full.multiply(discount))
+                .setScale(2, RoundingMode.HALF_UP);
     }
 }
