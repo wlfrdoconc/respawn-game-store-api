@@ -100,7 +100,106 @@ flowchart TD
 
 ## 📐 UML Diagrams
 
-See [UML_DIAGRAM.md](docs/UML_DIAGRAM.md) for the classes, their fields, and how they relate to each other.
+This diagram shows the main model classes, their fields, and how they relate to each other.
+
+```mermaid
+---
+config:
+  class:
+    hideEmptyMembersBox: true
+---
+classDiagram
+    direction TB
+
+    class User {
+        -int id
+        -String username
+        -String password
+        -String role
+        +addRole(String role) void
+    }
+    class Profile {
+        -int userId
+        -String firstName
+        -String lastName
+        -String phone
+        -String email
+        -String address
+        -String city
+        -String state
+        -String zip
+    }
+    class Category {
+        -int categoryId
+        -String name
+        -String description
+    }
+    class Product {
+        -int productId
+        -String name
+        -BigDecimal price
+        -int categoryId
+        -String description
+        -String subCategory
+        -int stock
+        -boolean isFeatured
+        -String imageUrl
+    }
+    class CartItem {
+        -int cartItemId
+        -int userId
+        -int productId
+        -int quantity
+    }
+    class ShoppingCart {
+        -Map~Integer, ShoppingCartItem~ items
+        +contains(int productId) boolean
+        +add(ShoppingCartItem item) void
+        +get(int productId) ShoppingCartItem
+        +getTotal() BigDecimal
+    }
+    class ShoppingCartItem {
+        -Product product
+        -int quantity
+        -BigDecimal discountPercent
+        +getLineTotal() BigDecimal
+    }
+    class Order {
+        -int orderId
+        -int userId
+        -LocalDateTime date
+        -String address
+        -String city
+        -String state
+        -String zip
+        -BigDecimal shippingAmount
+        -BigDecimal taxAmount
+        -List~OrderLineItem~ lineItems
+        +getSubtotal() BigDecimal
+        +getTotal() BigDecimal
+    }
+    class OrderLineItem {
+        -int orderLineItemId
+        -int orderId
+        -Product product
+        -BigDecimal salesPrice
+        -int quantity
+        -BigDecimal discount
+        +getLineTotal() BigDecimal
+    }
+
+    User "1" -- "0..1" Profile : userId
+    User "1" -- "0..*" CartItem : userId
+    User "1" -- "0..*" Order : userId
+    Category "1" -- "0..*" Product : categoryId
+    CartItem "0..*" -- "1" Product : productId
+    ShoppingCart "1" *-- "0..*" ShoppingCartItem : items
+    ShoppingCartItem "0..*" --> "1" Product : product
+    Order "1" *-- "1..*" OrderLineItem : lineItems
+    OrderLineItem "0..*" --> "1" Product : product
+```
+
+See [UML_DIAGRAM.md](docs/UML_DIAGRAM.md) for the checkout diagram and the controllers, services, and repositories.
 
 ---
 
