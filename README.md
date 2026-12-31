@@ -106,7 +106,7 @@ Development checkpoint: December 30, 2026.
 
 This project uses feature branches, issue-based commits, pull requests, and GitHub Projects to organize development.
 
-The backend has 113 passing automated tests.
+The backend has 116 passing automated tests.
 
 ---
 
@@ -424,7 +424,7 @@ Run all automated tests using:
 Latest test results:
 
 ```text
-Tests run: 113
+Tests run: 116
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -505,35 +505,43 @@ This workflow helped me practice project organization, version control, incremen
 
 ### 🎮 Home Page
 
-<!-- Add storefront screenshot here -->
+![The Respawn home page](docs/screenshots/home.jpg)
 
 ### 🕹️ Product Catalog
 
-<!-- Add product catalog screenshot here -->
+![The catalog showing all games](docs/screenshots/catalog.jpg)
 
 ### 🔍 Product Filtering
 
-<!-- Add filtering screenshot here -->
+![Console games filtered to Nintendo 64](docs/screenshots/filters.jpg)
 
 ### 🛒 Shopping Cart
 
-<!-- Add shopping cart screenshot here -->
+![The cart open with two games in it](docs/screenshots/cart.jpg)
 
 ### 👤 User Profile
 
-<!-- Add profile screenshot here -->
+![The profile page with contact and shipping details](docs/screenshots/profile.jpg)
 
 ### 📦 Checkout
 
-<!-- Add checkout screenshot here -->
+![The checkout page with sales tax and the total](docs/screenshots/checkout.jpg)
 
 ### 🧪 API Testing
+
+Swagger UI lists every endpoint and can send requests to the running API.
+
+![Swagger UI listing the API endpoints](docs/screenshots/swagger.jpg)
 
 <!-- Add Insomnia screenshot here -->
 
 ### ✅ Automated Test Results
 
-<!-- Add Maven test results screenshot here -->
+`./mvnw test` runs all 116 tests:
+
+```text
+Tests run: 116, Failures: 0, Errors: 0, Skipped: 0
+```
 
 ---
 
