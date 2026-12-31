@@ -24,6 +24,7 @@ public class OrderService {
     private final ShoppingCartService shoppingCartService;
     private final ProfileService profileService;
     private final ProductService productService;
+    private final SalesTaxService salesTaxService;
     private final OrderRepository orderRepository;
     private final OrderLineItemRepository orderLineItemRepository;
 
@@ -31,6 +32,7 @@ public class OrderService {
                         ShoppingCartService shoppingCartService,
                         ProfileService profileService,
                         ProductService productService,
+                        SalesTaxService salesTaxService,
                         OrderRepository orderRepository,
                         OrderLineItemRepository orderLineItemRepository) {
 
@@ -38,6 +40,7 @@ public class OrderService {
         this.shoppingCartService = shoppingCartService;
         this.profileService = profileService;
         this.productService = productService;
+        this.salesTaxService = salesTaxService;
         this.orderRepository = orderRepository;
         this.orderLineItemRepository = orderLineItemRepository;
     }
@@ -138,6 +141,9 @@ public class OrderService {
         }
 
         order.setLineItems(lineItems);
+
+        order.setTaxAmount(salesTaxService.estimate(
+                order.getSubtotal(), order.getZip(), order.getState()));
 
         return order;
     }

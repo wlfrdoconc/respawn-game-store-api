@@ -74,6 +74,7 @@ class OrderRepositoryTest {
         order.setState("CA");
         order.setZip("95035");
         order.setShippingAmount(new BigDecimal("0.00"));
+        order.setTaxAmount(new BigDecimal("10.65"));
 
         Order savedOrder = orderRepository.save(order);
         int orderId = savedOrder.getOrderId();
@@ -116,6 +117,8 @@ class OrderRepositoryTest {
         assertEquals("95035", actualOrder.getZip());
         assertEquals(new BigDecimal("0.00"),
                 actualOrder.getShippingAmount());
+        assertEquals(new BigDecimal("10.65"),
+                actualOrder.getTaxAmount());
 
         assertEquals(1,
                 orderRepository.findByUserId(user.getId()).size());

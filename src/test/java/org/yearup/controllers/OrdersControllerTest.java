@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.yearup.models.Order;
+import org.yearup.models.OrderLineItem;
 import org.yearup.service.OrderService;
 
 import java.math.BigDecimal;
@@ -56,5 +57,29 @@ class OrdersControllerTest {
 
         verify(orderService).getOrders("user");
         verifyNoMoreInteractions(orderService);
+    }
+
+    @Test
+    void previewOrder_shouldShowTheTaxWithoutOrdering() throws Exception {
+
+        OrderLineItem item = new OrderLineItem();
+        item.setSalesPrice(new BigDecimal("59.99"));
+        item.setQuantity(2);
+
+        Order order = new Order();
+        order.setLineItems(List.of(item));
+        order.setTaxAmount(new BigDecimal("8.70"));
+
+        when(orderService.buildOrder("user")).thenReturn(order);
+
+        Principal principal = () -> "user";
+
+        mockMvc.perform(get("/orders/preview").principal(principal))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subtotal").value(119.98))
+                .andExpect(jsonPath("$.taxAmount").value(8.70))
+                .andExpect(jsonPath("$.total").value(128.68));
+
+        verify(orderService, never()).checkout(any());
     }
 }

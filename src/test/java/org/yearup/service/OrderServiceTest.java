@@ -47,6 +47,7 @@ class OrderServiceTest {
                 shoppingCartService,
                 profileService,
                 productService,
+                new SalesTaxService(),
                 orderRepository,
                 orderLineItemRepository
         );
@@ -121,6 +122,36 @@ class OrderServiceTest {
         verify(shoppingCartService).getByUserId(1);
         verify(profileService).getByUserId(1);
 
+        verify(shoppingCartService, never()).clearCart(anyInt());
+    }
+
+    // Sales tax: 7.25% of 119.98 in California
+    @Test
+    void buildOrder_shouldAddSalesTaxForTheShippingState() {
+
+        Order actual = orderService.buildOrder("user");
+
+        assertEquals(new BigDecimal("119.98"), actual.getSubtotal());
+        assertEquals(new BigDecimal("8.70"), actual.getTaxAmount());
+        assertEquals(new BigDecimal("128.68"), actual.getTotal());
+    }
+
+    // Sales tax: nothing is saved if the ZIP code is in another state
+    @Test
+    void checkout_shouldRejectZipCodeFromAnotherState() {
+
+        profile.setZip("75051");
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.checkout("user")
+        );
+
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT,
+                exception.getStatusCode());
+
+        verifyNoInteractions(
+                productService, orderRepository, orderLineItemRepository);
         verify(shoppingCartService, never()).clearCart(anyInt());
     }
 

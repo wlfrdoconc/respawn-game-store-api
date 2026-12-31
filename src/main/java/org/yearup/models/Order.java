@@ -40,6 +40,10 @@ public class Order {
     @Column(name = "shipping_amount", precision = 10, scale = 2, nullable = false)
     private BigDecimal shippingAmount = BigDecimal.ZERO;
 
+    // Saved with the order, so a later rate change never alters it
+    @Column(name = "tax_amount", precision = 10, scale = 2, nullable = false)
+    private BigDecimal taxAmount = BigDecimal.ZERO;
+
     // Populated by the order service
     @Transient
     private List<OrderLineItem> lineItems = new ArrayList<>();
@@ -109,6 +113,25 @@ public class Order {
 
     public void setShippingAmount(BigDecimal shippingAmount) {
         this.shippingAmount = shippingAmount;
+    }
+
+    public BigDecimal getTaxAmount() {
+        return taxAmount;
+    }
+
+    public void setTaxAmount(BigDecimal taxAmount) {
+        this.taxAmount = taxAmount;
+    }
+
+    // What the products cost, before shipping and tax
+    public BigDecimal getSubtotal() {
+        return lineItems.stream()
+                .map(OrderLineItem::getLineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public BigDecimal getTotal() {
+        return getSubtotal().add(shippingAmount).add(taxAmount);
     }
 
     public List<OrderLineItem> getLineItems() {
