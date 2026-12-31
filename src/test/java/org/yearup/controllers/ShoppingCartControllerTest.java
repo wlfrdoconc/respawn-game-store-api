@@ -267,4 +267,38 @@ class ShoppingCartControllerTest
         verify(userService).getByUserName("testuser");
         verify(shoppingCartService).clearCart(1);
     }
+
+    // Remove one product from the current user's cart
+    @Test
+    void removeProduct_shouldReturnUpdatedCart()
+    {
+        // Arrange
+        ShoppingCartService shoppingCartService =
+                mock(ShoppingCartService.class);
+
+        UserService userService = mock(UserService.class);
+        Principal principal = mock(Principal.class);
+        User user = mock(User.class);
+
+        ShoppingCartController controller =
+                new ShoppingCartController(shoppingCartService, userService);
+
+        ShoppingCart expectedCart = new ShoppingCart();
+
+        when(principal.getName()).thenReturn("user");
+        when(userService.getByUserName("user")).thenReturn(user);
+        when(user.getId()).thenReturn(1);
+
+        when(shoppingCartService.removeProduct(1, 15))
+                .thenReturn(expectedCart);
+
+        // Act
+        ShoppingCart result = controller.removeProduct(15, principal);
+
+        // Assert
+        assertSame(expectedCart, result);
+
+        verify(shoppingCartService).removeProduct(1, 15);
+        verify(shoppingCartService, never()).clearCart(anyInt());
+    }
 }

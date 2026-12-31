@@ -236,6 +236,7 @@ Authorization: Bearer YOUR_TOKEN
 | GET | `/cart` | Retrieve the current user's cart |
 | POST | `/cart/products/{productId}` | Add a product to the cart |
 | PUT | `/cart/products/{productId}` | Update product quantity |
+| DELETE | `/cart/products/{productId}` | Remove one product from the cart |
 | DELETE | `/cart` | Clear the current user's cart |
 
 ### User Profile
