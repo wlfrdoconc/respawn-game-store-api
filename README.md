@@ -18,9 +18,31 @@ The project builds on the Year Up United Capstone 3 starter application. I chose
 
 My goal for this capstone is to understand how a complete application connects its user interface, REST API, business logic, and database. I also focused on practicing debugging, authentication, automated testing, and GitHub project management.
 
+### 🔑 Key Features
+
+- **Dynamic Product Catalog:** Browse video games and filter products by category, price range, and subcategory.
+
+- **Category Management:** Retrieve game categories and support administrator-only category creation, updates, and deletion. A category that still has products can't be deleted.
+
+- **Product Management:** Corrected product search and stock update logic in the starter API.
+
+- **User Authentication:** Register and sign in using JWT-based authentication. Every new account is an ordinary user, and administrative operations are restricted to authorized roles.
+
+- **Persistent Shopping Cart:** Retrieve, add, update quantities, remove one product, and clear the cart. Adding the same product increases its quantity, while updating a quantity replaces its existing value.
+
+- **User Profile Management:** Retrieve and edit personal contact information and shipping addresses.
+
+- **User Isolation:** Cart, profile, checkout, and order history operations derive ownership from the authenticated user rather than trusting a user ID supplied in the request.
+
+- **Checkout System:** Convert shopping cart items into a stored order and order line items, reduce stock, and clear the cart as part of a single transaction. If the cart is empty, the shipping address is incomplete, or there isn't enough stock, nothing is saved and the cart is kept.
+
+- **Estimated Sales Tax:** Use the shipping ZIP code to find the state and apply its sales tax rate. The tax is saved with the order. City and county taxes aren't included, and the order preview points out a ZIP code that doesn't match the state.
+
+- **Order History:** Retrieve the signed-in user's past orders with their items, newest first.
+
 ---
 
-## ⚙️ Tech Stack
+## 🛠️ Technologies & Concepts
 
 ### Backend
 
@@ -52,65 +74,130 @@ My goal for this capstone is to understand how a complete application connects i
 
 ---
 
-## 🔑 Key Features
+## 🏗️ System Architecture
 
-- **Dynamic Product Catalog:** Browse video games and filter products by category, price range, and subcategory.
+The application follows a layered architecture that separates HTTP requests, business logic, and database operations.
 
-- **Category Management:** Retrieve game categories and support administrator-only category creation, updates, and deletion. A category that still has products can't be deleted.
+```mermaid
+flowchart TD
+    A[Frontend / Insomnia] --> B[Spring Security / JWT]
+    B --> C[REST Controllers]
+    C --> D[Service Layer]
+    D --> E[JPA Repositories]
+    E --> F[(MySQL Database)]
+```
 
-- **Product Management:** Corrected product search and stock update logic in the starter API.
+### Architecture Layers
 
-- **User Authentication:** Register and sign in using JWT-based authentication. Every new account is an ordinary user, and administrative operations are restricted to authorized roles.
-
-- **Persistent Shopping Cart:** Retrieve, add, update quantities, remove one product, and clear the cart. Adding the same product increases its quantity, while updating a quantity replaces its existing value.
-
-- **User Profile Management:** Retrieve and edit personal contact information and shipping addresses.
-
-- **User Isolation:** Cart, profile, checkout, and order history operations derive ownership from the authenticated user rather than trusting a user ID supplied in the request.
-
-- **Checkout System:** Convert shopping cart items into a stored order and order line items, reduce stock, and clear the cart as part of a single transaction. If the cart is empty, the shipping address is incomplete, or there isn't enough stock, nothing is saved and the cart is kept.
-
-- **Estimated Sales Tax:** Use the shipping ZIP code to find the state and apply its sales tax rate. The tax is saved with the order. City and county taxes aren't included, and the order preview points out a ZIP code that doesn't match the state.
-
-- **Order History:** Retrieve the signed-in user's past orders with their items, newest first.
-
----
-
-## 🚀 Future Features
-
-Ranked from highest to lowest priority.
-
-| Rank | Feature | What it would do | What would need to change |
-| --- | --- | --- | --- |
-| 1 | **Admin Dashboard** | Manage products, categories, and inventory from the website. | Mostly new storefront pages, because the admin-only endpoints already exist. |
-| 2 | **Order Status** | Let customers follow an order after they place it. | A status column on `orders` and an admin-only endpoint to update it. |
-| 3 | **Wishlist** | Save games for future purchases. | A new wishlist table, plus an entity, repository, service, and controller like the cart's. |
-| 4 | **Payment Integration** | Explore secure payment processing during checkout. | A payment provider's test mode, a payment status on orders, and handling for failed payments. |
-| 5 | **Discount Integration** | Support promotional discounts and sales. | A promotions table and pricing rules. Order line items already have a discount column. |
-| 6 | **Trade-In System** | Trade in used video games, consoles, and accessories. | New trade-in tables, an admin review step, and store credit that works at checkout. |
+- **Controller Layer:** Handles HTTP requests, resolves authenticated users, and returns responses.
+- **Service Layer:** Contains business logic, input validation, and transactional operations.
+- **Repository Layer:** Communicates with the database using Spring Data JPA.
+- **Model Layer:** Represents application entities and domain objects.
+- **Security Layer:** Handles JWT authentication and access control.
+- **Database Layer:** Stores products, categories, users, profiles, shopping carts, and order data.
 
 ---
 
-## 📊 Project Status
+## 📐 UML Diagrams
 
-Development checkpoint: December 30, 2026.
-
-| Phase | Description | Status |
-| --- | --- | --- |
-| Phase 1 | Categories | ✅ Complete |
-| Phase 2 | Product bug fixes | ✅ Complete |
-| Phase 3 | Shopping cart and quantity updates | ✅ Complete |
-| Phase 4 | User profile management | ✅ Complete |
-| Phase 5 | Checkout and order persistence | ✅ Complete |
-| Final Delivery | Frontend, regression testing, documentation, and demo | 🚧 In Progress |
-
-This project uses feature branches, issue-based commits, pull requests, and GitHub Projects to organize development.
-
-The backend has 116 passing automated tests.
+See [UML_DIAGRAM.md](docs/UML_DIAGRAM.md) for the classes, their fields, and how they relate to each other.
 
 ---
 
-## 🏁 Quick Start
+## 💭 Interesting Piece of Code
+
+```java
+// PART 1 - OrderService.java
+@Transactional
+public Order checkout(String username) {
+    Order order = buildOrder(username);
+    List<OrderLineItem> lineItems = order.getLineItems();
+    reduceStock(lineItems);
+    Order savedOrder = orderRepository.saveAndFlush(order);
+    for (OrderLineItem lineItem : lineItems) {
+        lineItem.setOrderId(savedOrder.getOrderId());
+    }
+    List<OrderLineItem> savedLineItems =
+            orderLineItemRepository.saveAllAndFlush(lineItems);
+    savedOrder.setLineItems(savedLineItems);
+    shoppingCartService.clearCart(savedOrder.getUserId());
+    return savedOrder;
+}
+
+// PART 2 - ProfileController.java
+@GetMapping
+public Profile getProfile(Principal principal)
+{
+    String userName = principal.getName();
+    User user = userService.getByUserName(userName);
+    int userId = user.getId();
+    return profileService.getByUserId(userId);
+}
+```
+
+(1) I found the checkout logic interesting because one request updates inventory, saves the order and its line items, and clears the shopping cart. By using `@Transactional`, I can roll back these changes if checkout fails, keeping the database consistent and the customer's cart intact.
+
+(2) I used Spring Security's `Principal` to retrieve the signed-in user's profile instead of accepting a user ID from the frontend. This helped me understand how authentication, the service layer, and database access work together to protect user data.
+
+---
+
+## 🧪 Unit & API Testing
+
+Throughout development, I used JUnit, Mockito, and Insomnia to verify application functionality and prevent regressions.
+
+### Automated Testing
+
+Run all automated tests using:
+
+```bash
+./mvnw test
+```
+
+Latest test results:
+
+```text
+Tests run: 116
+Failures: 0
+Errors: 0
+Skipped: 0
+
+BUILD SUCCESS
+```
+
+### Test Coverage
+
+- Product search and filtering
+- Product stock updates
+- Stock reduction at checkout, including two orders at once
+- Category creation, retrieval, updates, and deletion
+- Shopping cart retrieval
+- Adding products to the cart
+- Updating product quantities
+- Removing one product and clearing shopping carts
+- Checkout validation, order persistence, and cart clearing
+- Order history, newest first
+- Sales tax by ZIP code
+- Profile retrieval and updates
+- Input validation
+- Missing resource handling
+- User isolation and ownership protection
+- Registration, including that new accounts are never administrators
+
+### API Testing
+
+Insomnia was used to verify:
+
+- HTTP status codes
+- JSON response bodies
+- JWT authentication
+- Unauthorized access prevention
+- Database persistence
+- User isolation
+- Invalid request handling
+
+---
+
+## 🚀 How to Run
 
 Follow these steps to configure and run the backend API and frontend application locally.
 
@@ -264,146 +351,83 @@ Authorization: Bearer YOUR_TOKEN
 | GET | `/orders/preview` | Show the tax and total before ordering |
 | POST | `/orders` | Convert shopping cart into an order, reduce stock, and clear the cart |
 
----
-
-## 🏗️ Application Architecture
-
-The application follows a layered architecture that separates HTTP requests, business logic, and database operations.
-
-```mermaid
-flowchart TD
-    A[Frontend / Insomnia] --> B[Spring Security / JWT]
-    B --> C[REST Controllers]
-    C --> D[Service Layer]
-    D --> E[JPA Repositories]
-    E --> F[(MySQL Database)]
-```
-
-### UML Class Diagrams
-
-See [UML_DIAGRAM.md](docs/UML_DIAGRAM.md) for the classes, their fields, and how they relate to each other.
-
 ### Sales Tax Rates
 
 The rates are in `UsState.java`. They are state rates as of July 1, 2026, from the [Tax Foundation](https://taxfoundation.org/data/all/state/2026-sales-tax-rates-midyear/). ZIP code prefixes were worked out from [GeoNames](https://download.geonames.org/export/zip/) data (CC BY 4.0). Military addresses and U.S. territories are not taxed.
 
-### Architecture Layers
+---
 
-- **Controller Layer:** Handles HTTP requests, resolves authenticated users, and returns responses.
-- **Service Layer:** Contains business logic, input validation, and transactional operations.
-- **Repository Layer:** Communicates with the database using Spring Data JPA.
-- **Model Layer:** Represents application entities and domain objects.
-- **Security Layer:** Handles JWT authentication and access control.
-- **Database Layer:** Stores products, categories, users, profiles, shopping carts, and order data.
+## 💡 Future Enhancements
+
+Ranked from highest to lowest priority.
+
+| Rank | Feature | What it would do | What would need to change |
+| --- | --- | --- | --- |
+| 1 | **Admin Dashboard** | Manage products, categories, and inventory from the website. | Mostly new storefront pages, because the admin-only endpoints already exist. |
+| 2 | **Order Status** | Let customers follow an order after they place it. | A status column on `orders` and an admin-only endpoint to update it. |
+| 3 | **Wishlist** | Save games for future purchases. | A new wishlist table, plus an entity, repository, service, and controller like the cart's. |
+| 4 | **Payment Integration** | Explore secure payment processing during checkout. | A payment provider's test mode, a payment status on orders, and handling for failed payments. |
+| 5 | **Discount Integration** | Support promotional discounts and sales. | A promotions table and pricing rules. Order line items already have a discount column. |
+| 6 | **Trade-In System** | Trade in used video games, consoles, and accessories. | New trade-in tables, an admin review step, and store credit that works at checkout. |
 
 ---
 
-## 💡 Interesting Piece of Code
+## 📊 Project Status
 
-### Backend — Checkout as One Transaction
+Development checkpoint: December 30, 2026.
 
-From `OrderService.java`:
+| Phase | Description | Status |
+| --- | --- | --- |
+| Phase 1 | Categories | ✅ Complete |
+| Phase 2 | Product bug fixes | ✅ Complete |
+| Phase 3 | Shopping cart and quantity updates | ✅ Complete |
+| Phase 4 | User profile management | ✅ Complete |
+| Phase 5 | Checkout and order persistence | ✅ Complete |
+| Final Delivery | Frontend, regression testing, documentation, and demo | 🚧 In Progress |
 
-```java
-@Transactional
-public Order checkout(String username) {
+This project uses feature branches, issue-based commits, pull requests, and GitHub Projects to organize development.
 
-    // Validate and construct the order
-    Order order = buildOrder(username);
-
-    List<OrderLineItem> lineItems = order.getLineItems();
-
-    // Take the products out of stock, or reject the order
-    reduceStock(lineItems);
-
-    // Save the order and obtain its generated ID
-    Order savedOrder = orderRepository.saveAndFlush(order);
-
-    // Associate each line item with the saved order
-    for (OrderLineItem lineItem : lineItems) {
-        lineItem.setOrderId(savedOrder.getOrderId());
-    }
-
-    // Save all order line items
-    List<OrderLineItem> savedLineItems =
-            orderLineItemRepository.saveAllAndFlush(lineItems);
-
-    savedOrder.setLineItems(savedLineItems);
-
-    // Clear only the authenticated user's cart
-    shoppingCartService.clearCart(savedOrder.getUserId());
-
-    return savedOrder;
-}
-```
-
-This code is interesting because one request changes four tables: products, orders, order line items, and the shopping cart.
-
-`@Transactional` makes those changes all or nothing. If one game is out of stock, the exception undoes everything, so there is never half an order and the customer keeps their cart.
-
-The order is saved before its line items because each line item needs the order ID, and the database creates that ID when the order is saved.
-
-### Backend — Authenticated Profile Retrieval
-
-From `ProfileController.java`:
-
-```java
-@GetMapping
-public Profile getProfile(Principal principal)
-{
-    // Get the currently logged-in user's username
-    String userName = principal.getName();
-
-    // Retrieve the authenticated user
-    User user = userService.getByUserName(userName);
-
-    // Retrieve the user's ID
-    int userId = user.getId();
-
-    // Return the current user's profile
-    return profileService.getByUserId(userId);
-}
-```
-
-This is one of the parts of the project that I found most interesting because it demonstrates how authentication connects to business logic and database access.
-
-Instead of allowing the client to provide a user ID, the application identifies the currently authenticated user through the Principal object. This ensures that users can only retrieve their own profile information.
-
-Working on this feature helped me better understand how the controller, service, and repository layers work together. It also helped me understand the importance of authentication, encapsulation, and user isolation when developing REST APIs.
-
-### Backend — Shopping Cart Quantity Updates
-
-Another interesting feature was implementing the ability to update the quantity of an existing product in the shopping cart.
-
-```java
-// Find the product in the current user's cart
-CartItem cartItem = shoppingCartRepository
-        .findByUserIdAndProductId(userId, productId);
-
-// Verify that the item exists
-if (cartItem == null) {
-    throw new ResponseStatusException(
-            HttpStatus.NOT_FOUND,
-            "Product not found in cart");
-}
-
-// Replace the existing quantity
-cartItem.setQuantity(quantity);
-
-// Save changes to the database
-shoppingCartRepository.save(cartItem);
-
-// Return the updated cart
-return getByUserId(userId);
-```
-
-This feature was interesting because it required me to consider different scenarios, such as invalid quantities, missing products, unauthorized access, and persistence.
-
-It also helped me understand the difference between adding a product through a POST request and replacing its quantity through a PUT request.
+The backend has 116 passing automated tests.
 
 ---
 
-## 📁 File Structure
+## 📋 Project Management
+
+GitHub Projects was used to organize the development process into phases, issues, and sub-issues.
+
+Each feature followed a structured workflow:
+
+1. Review the issue requirements.
+2. Create or switch to a feature branch.
+3. Implement the functionality.
+4. Test the API using Insomnia.
+5. Write and run automated tests.
+6. Commit and push changes.
+7. Create a pull request.
+8. Merge into the main branch.
+9. Complete the associated GitHub issues.
+
+### Feature Branches
+
+| Branch | Purpose |
+| --- | --- |
+| `feature/categories` | Category management |
+| `fix/product-bugs` | Product-related bug fixes |
+| `feature/shopping-cart` | Shopping cart functionality |
+| `feature/user-profile` | User profile management |
+| `feature/checkout` | Checkout and order persistence |
+| `fix/register-cart-stock` | Safer registration, removing one cart item, and stock reduction |
+| `feature/v5-catalog` | Script that expands the catalog to 274 products |
+| `docs/api-update` | README and OpenAPI updates |
+| `feature/order-history` | Past orders for signed-in customers |
+| `feature/sales-tax` | Estimated sales tax by ZIP code |
+| `docs/final-delivery` | Documentation and final delivery |
+
+This workflow helped me practice project organization, version control, incremental development, and software testing.
+
+---
+
+## 📂 File Structure
 
 ### Backend Repository
 
@@ -458,99 +482,7 @@ It contains the storefront, JavaScript API integration, CSS styling, and static 
 
 ---
 
-## 🧪 Testing
-
-Throughout development, I used JUnit, Mockito, and Insomnia to verify application functionality and prevent regressions.
-
-### Automated Testing
-
-Run all automated tests using:
-
-```bash
-./mvnw test
-```
-
-Latest test results:
-
-```text
-Tests run: 116
-Failures: 0
-Errors: 0
-Skipped: 0
-
-BUILD SUCCESS
-```
-
-### Test Coverage
-
-- Product search and filtering
-- Product stock updates
-- Stock reduction at checkout, including two orders at once
-- Category creation, retrieval, updates, and deletion
-- Shopping cart retrieval
-- Adding products to the cart
-- Updating product quantities
-- Removing one product and clearing shopping carts
-- Checkout validation, order persistence, and cart clearing
-- Order history, newest first
-- Sales tax by ZIP code
-- Profile retrieval and updates
-- Input validation
-- Missing resource handling
-- User isolation and ownership protection
-- Registration, including that new accounts are never administrators
-
-### API Testing
-
-Insomnia was used to verify:
-
-- HTTP status codes
-- JSON response bodies
-- JWT authentication
-- Unauthorized access prevention
-- Database persistence
-- User isolation
-- Invalid request handling
-
----
-
-## 📋 Project Management
-
-GitHub Projects was used to organize the development process into phases, issues, and sub-issues.
-
-Each feature followed a structured workflow:
-
-1. Review the issue requirements.
-2. Create or switch to a feature branch.
-3. Implement the functionality.
-4. Test the API using Insomnia.
-5. Write and run automated tests.
-6. Commit and push changes.
-7. Create a pull request.
-8. Merge into the main branch.
-9. Complete the associated GitHub issues.
-
-### Feature Branches
-
-| Branch | Purpose |
-| --- | --- |
-| `feature/categories` | Category management |
-| `fix/product-bugs` | Product-related bug fixes |
-| `feature/shopping-cart` | Shopping cart functionality |
-| `feature/user-profile` | User profile management |
-| `feature/checkout` | Checkout and order persistence |
-| `fix/register-cart-stock` | Safer registration, removing one cart item, and stock reduction |
-| `feature/v5-catalog` | Script that expands the catalog to 274 products |
-| `docs/api-update` | README and OpenAPI updates |
-| `feature/order-history` | Past orders for signed-in customers |
-| `feature/sales-tax` | Estimated sales tax by ZIP code |
-| `docs/final-delivery` | Documentation and final delivery |
-
-This workflow helped me practice project organization, version control, incremental development, and software testing.
-
----
-
-## 📸 Screenshots
+## 📸 Application Screenshots
 
 ### 🎮 Home Page
 
@@ -593,6 +525,14 @@ The Capstone 3 Insomnia collection passes all 142 checks. I ran it against a sep
 ```text
 Tests run: 116, Failures: 0, Errors: 0, Skipped: 0
 ```
+
+---
+
+## 📚 What I Learned
+
+Through Respawn, I gained a stronger understanding of building a full-stack application with Java, Spring Boot, MySQL, and JavaScript. I learned how REST APIs connect the frontend to the database and how JWT authentication, ownership checks, and transactional operations protect data.
+
+I also practiced debugging an existing codebase, writing automated tests, validating endpoints in Insomnia, and organizing development through GitHub Issues, feature branches, pull requests, and project boards.
 
 ---
 
