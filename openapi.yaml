@@ -9,7 +9,6 @@ info:
     Pass it as "Authorization: Bearer {token}" on all protected requests.
     Tokens expire after 30 hours.
     Roles: ROLE_USER (standard user), ROLE_ADMIN (can manage products and categories).
-    Endpoints marked (@todo) are student assignments not yet implemented.
   version: 1.0.0
   contact:
     name: Year Up Capstone
@@ -30,7 +29,7 @@ tags:
   - name: Profile
     description: Manage the authenticated user's profile
   - name: Orders
-    description: Checkout and order management
+    description: Checkout
 
 components:
 
@@ -70,6 +69,7 @@ components:
           type: string
           format: password
           example: "p@ssw0rd"
+          description: Required, but the API does not compare it with password. The client should.
         role:
           type: string
           description: Accepted but ignored. Every new account is an ordinary user.
@@ -86,7 +86,7 @@ components:
 
     User:
       type: object
-      description: Authenticated user record. Password is never returned.
+      description: Authenticated user record. The password is never returned. The role is listed under authorities.
       properties:
         id:
           type: integer
@@ -94,9 +94,6 @@ components:
         username:
           type: string
           example: johndoe
-        role:
-          type: string
-          example: ROLE_USER
         authorities:
           type: array
           items:
@@ -325,7 +322,12 @@ components:
 
     ErrorResponse:
       type: object
+      description: Spring Boot's standard error body. Some 400 and 404 category responses have no body.
       properties:
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-12-30T18:30:00.000Z"
         status:
           type: integer
           example: 404
@@ -334,7 +336,11 @@ components:
           example: "Not Found"
         message:
           type: string
+          description: Not always included. It depends on the server's error settings.
           example: "Resource not found"
+        path:
+          type: string
+          example: "/products/9999"
 
 paths:
 
@@ -374,7 +380,7 @@ paths:
     post:
       tags: [Authentication]
       summary: Register new user
-      description: Create a new user account. The account is always an ordinary user, whatever role is sent. Passwords must match. Returns the created user (HTTP 201).
+      description: Create a new user account. The account is always an ordinary user, whatever role is sent. An empty profile is created with it. Returns the created user.
       operationId: register
       security: []
       requestBody:
@@ -391,9 +397,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
         '400':
-          description: Validation error - passwords do not match or fields are missing
-        '409':
-          description: Username already taken
+          description: A field is missing or empty, or the username is already taken
 
   # ========== PRODUCTS ==========
 
@@ -459,7 +463,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Product'
       responses:
-        '200':
+        '201':
           description: Product created
           content:
             application/json:
@@ -515,6 +519,10 @@ paths:
       responses:
         '200':
           description: Product updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
         '401':
           description: Missing or invalid token
         '403':
@@ -525,7 +533,7 @@ paths:
     delete:
       tags: [Products]
       summary: Delete product (Admin only)
-      description: Delete a product by ID. Requires ROLE_ADMIN.
+      description: Delete a product by ID. Requires ROLE_ADMIN. Products that are in an order or a cart cannot be deleted.
       operationId: deleteProduct
       security:
         - bearerAuth: []
@@ -536,7 +544,7 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        '204':
           description: Product deleted
         '401':
           description: Missing or invalid token
@@ -544,14 +552,16 @@ paths:
           description: Forbidden - ROLE_ADMIN required
         '404':
           description: Product not found
+        '500':
+          description: The product is still in an order or a cart, so the database refuses to delete it
 
   # ========== CATEGORIES ==========
 
   /categories:
     get:
       tags: [Categories]
-      summary: Get all categories (@todo)
-      description: Returns all product categories. @todo - CategoriesController.getAll() stub exists but is not implemented. The controller is also missing @RestController, @RequestMapping, and @CrossOrigin annotations.
+      summary: Get all categories
+      description: Returns all product categories.
       operationId: getAllCategories
       security: []
       responses:
@@ -566,8 +576,8 @@ paths:
 
     post:
       tags: [Categories]
-      summary: Add category - Admin only (@todo)
-      description: Create a new category. Requires ROLE_ADMIN. @todo - CategoriesController.addCategory() stub exists but is not implemented.
+      summary: Add category (Admin only)
+      description: Create a new category. Requires ROLE_ADMIN. Send a name - it is required by the database.
       operationId: addCategory
       security:
         - bearerAuth: []
@@ -578,7 +588,7 @@ paths:
             schema:
               $ref: '#/components/schemas/Category'
       responses:
-        '200':
+        '201':
           description: Category created
           content:
             application/json:
@@ -592,8 +602,8 @@ paths:
   /categories/{id}:
     get:
       tags: [Categories]
-      summary: Get category by ID (@todo)
-      description: Returns a single category by ID. @todo - CategoriesController.getById() stub exists but is not implemented.
+      summary: Get category by ID
+      description: Returns a single category by ID.
       operationId: getCategoryById
       security: []
       parameters:
@@ -615,8 +625,8 @@ paths:
 
     put:
       tags: [Categories]
-      summary: Update category - Admin only (@todo)
-      description: Update a category by ID. Requires ROLE_ADMIN. @todo - CategoriesController.updateCategory() stub exists but is not implemented.
+      summary: Update category (Admin only)
+      description: Update the name and description of a category. Requires ROLE_ADMIN.
       operationId: updateCategory
       security:
         - bearerAuth: []
@@ -635,6 +645,12 @@ paths:
       responses:
         '200':
           description: Category updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          description: The name is missing or blank
         '401':
           description: Missing or invalid token
         '403':
@@ -644,8 +660,8 @@ paths:
 
     delete:
       tags: [Categories]
-      summary: Delete category - Admin only (@todo)
-      description: Delete a category by ID. Requires ROLE_ADMIN. @todo - CategoriesController.deleteCategory() stub exists but is not implemented.
+      summary: Delete category (Admin only)
+      description: Delete a category by ID. Requires ROLE_ADMIN. Only a category with no products can be deleted.
       operationId: deleteCategory
       security:
         - bearerAuth: []
@@ -656,7 +672,7 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        '204':
           description: Category deleted
         '401':
           description: Missing or invalid token
@@ -664,12 +680,14 @@ paths:
           description: Forbidden - ROLE_ADMIN required
         '404':
           description: Category not found
+        '409':
+          description: The category still has products
 
   /categories/{categoryId}/products:
     get:
       tags: [Categories]
-      summary: Get products in a category (@todo)
-      description: Returns all products belonging to the given category. @todo - CategoriesController.getProductsById() stub exists but is not implemented.
+      summary: Get products in a category
+      description: Returns all products belonging to the given category.
       operationId: getProductsByCategory
       security: []
       parameters:
@@ -696,8 +714,8 @@ paths:
   /cart:
     get:
       tags: [Shopping Cart]
-      summary: Get current user's cart (@todo)
-      description: Returns the full shopping cart for the logged-in user, including all items and the computed total. @todo - ShoppingCartController.getCart() stub exists but is not implemented. Controller is also missing @RestController, @RequestMapping, and @CrossOrigin annotations.
+      summary: Get current user's cart
+      description: Returns the full shopping cart for the logged-in user, including all items and the computed total.
       operationId: getCart
       security:
         - bearerAuth: []
@@ -713,22 +731,26 @@ paths:
 
     delete:
       tags: [Shopping Cart]
-      summary: Clear cart (@todo)
-      description: Deletes all items from the current user's cart. @todo - ShoppingCartController clear cart method is not yet implemented.
+      summary: Clear cart
+      description: Deletes all items from the current user's cart. Returns the empty cart.
       operationId: clearCart
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Cart cleared
+          description: The empty shopping cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingCart'
         '401':
           description: Unauthorized - must be logged in
 
   /cart/products/{productId}:
     post:
       tags: [Shopping Cart]
-      summary: Add product to cart (@todo)
-      description: Adds a product to the cart with quantity 1. If the product is already in the cart, increments the quantity by 1. No request body needed - the product ID is in the URL. @todo - ShoppingCartController add-product method is not yet implemented.
+      summary: Add product to cart
+      description: Adds a product to the cart with quantity 1. If the product is already in the cart, increments the quantity by 1. No request body needed - the product ID is in the URL. Returns the updated cart.
       operationId: addProductToCart
       security:
         - bearerAuth: []
@@ -741,12 +763,12 @@ paths:
             type: integer
           example: 15
       responses:
-        '200':
-          description: Product added or quantity incremented
+        '201':
+          description: The updated shopping cart
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ShoppingCartItem'
+                $ref: '#/components/schemas/ShoppingCart'
         '401':
           description: Unauthorized - must be logged in
         '404':
@@ -754,8 +776,8 @@ paths:
 
     put:
       tags: [Shopping Cart]
-      summary: Update cart item quantity (@todo)
-      description: Sets a new quantity for a product already in the cart. The product must already be in the cart. @todo - ShoppingCartController update-item method is not yet implemented.
+      summary: Update cart item quantity
+      description: Sets a new quantity for a product already in the cart. Returns the updated cart. Stock is checked at checkout, not here.
       operationId: updateCartItem
       security:
         - bearerAuth: []
@@ -777,11 +799,13 @@ paths:
               quantity: 3
       responses:
         '200':
-          description: Cart item updated
+          description: The updated shopping cart
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ShoppingCartItem'
+                $ref: '#/components/schemas/ShoppingCart'
+        '400':
+          description: The quantity is missing, not a whole number, or less than 1
         '401':
           description: Unauthorized - must be logged in
         '404':
@@ -819,8 +843,8 @@ paths:
   /profile:
     get:
       tags: [Profile]
-      summary: Get current user's profile (@todo)
-      description: Returns the profile for the currently logged-in user. @todo - ProfileController is not yet implemented.
+      summary: Get current user's profile
+      description: Returns the profile for the currently logged-in user.
       operationId: getProfile
       security:
         - bearerAuth: []
@@ -833,11 +857,13 @@ paths:
                 $ref: '#/components/schemas/Profile'
         '401':
           description: Unauthorized - must be logged in
+        '404':
+          description: Profile not found
 
     put:
       tags: [Profile]
-      summary: Update current user's profile (@todo)
-      description: Updates the profile for the currently logged-in user. @todo - ProfileController is not yet implemented.
+      summary: Update current user's profile
+      description: Updates the profile for the currently logged-in user. Send every field. A field may be empty, but not missing or longer than 255 characters. The user ID always comes from the token.
       operationId: updateProfile
       security:
         - bearerAuth: []
@@ -854,29 +880,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Profile'
+        '400':
+          description: A field is missing or too long
         '401':
           description: Unauthorized - must be logged in
+        '404':
+          description: Profile not found
 
   # ========== ORDERS ==========
 
   /orders:
     post:
       tags: [Orders]
-      summary: Checkout - create order from cart (@todo)
-      description: Converts the current user's shopping cart into a new order. Creates a record in the orders table and one order line item per cart item, takes the products out of stock, then clears the cart. No request body required. @todo - OrdersController does not yet exist and must be created from scratch.
+      summary: Checkout - create order from cart
+      description: Converts the current user's shopping cart into a new order. In one transaction it takes the products out of stock, saves the order and one line item per product, then clears the cart. Ships to the address in the user's profile, which must be complete. No request body required.
       operationId: checkout
       security:
         - bearerAuth: []
       responses:
-        '200':
+        '201':
           description: Order created and cart cleared
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Order'
         '400':
-          description: Cart is empty
-        '409':
-          description: Not enough stock. Nothing is saved and the cart is kept.
+          description: Cart is empty or shipping information is incomplete
         '401':
           description: Unauthorized - must be logged in
+        '409':
+          description: Not enough stock. Nothing is saved and the cart is kept.
