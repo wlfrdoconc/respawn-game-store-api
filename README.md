@@ -70,6 +70,8 @@ My goal for this capstone is to understand how a complete application connects i
 
 - **Checkout System:** Convert shopping cart items into a stored order and order line items, reduce stock, and clear the cart as part of a single transaction. If the cart is empty, the shipping address is incomplete, or there isn't enough stock, nothing is saved and the cart is kept.
 
+- **Estimated Sales Tax:** Use the shipping ZIP code to find the state and apply its sales tax rate. The tax is saved with the order. City and county taxes aren't included, and a ZIP code that doesn't match the state is rejected.
+
 - **Order History:** Retrieve the signed-in user's past orders with their items, newest first.
 
 ---
@@ -100,7 +102,7 @@ Development checkpoint: December 30, 2026.
 
 This project uses feature branches, issue-based commits, pull requests, and GitHub Projects to organize development.
 
-The backend has 88 passing automated tests.
+The backend has 113 passing automated tests.
 
 ---
 
@@ -143,7 +145,9 @@ Before running the application, initialize the MySQL database.
 
 The backend uses the `videogamestore` database by default.
 
-The script that expands the catalog to 274 products, `database/expand_catalog_videogamestore.sql`, is on the `feature/v5-catalog` branch.
+To expand the catalog to 274 products, run `database/expand_catalog_videogamestore.sql` next.
+
+If you made your database before sales tax was added, run `database/add_order_tax_videogamestore.sql` once before starting the API. It adds one column to `orders` and deletes nothing.
 
 ### 4. Launch the Backend API
 
@@ -253,6 +257,7 @@ Authorization: Bearer YOUR_TOKEN
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/orders` | Retrieve the current user's past orders, newest first |
+| GET | `/orders/preview` | Show the tax and total before ordering |
 | POST | `/orders` | Convert shopping cart into an order, reduce stock, and clear the cart |
 
 ---
@@ -269,6 +274,10 @@ flowchart TD
     D --> E[JPA Repositories]
     E --> F[(MySQL Database)]
 ```
+
+### Sales Tax Rates
+
+The rates are in `UsState.java`. They are state rates as of July 1, 2026, from the [Tax Foundation](https://taxfoundation.org/data/all/state/2026-sales-tax-rates-midyear/). ZIP code prefixes were worked out from [GeoNames](https://download.geonames.org/export/zip/) data (CC BY 4.0). Military addresses and U.S. territories are not taxed.
 
 ### Architecture Layers
 
@@ -411,7 +420,7 @@ Run all automated tests using:
 Latest test results:
 
 ```text
-Tests run: 88
+Tests run: 113
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -431,6 +440,7 @@ BUILD SUCCESS
 - Removing one product and clearing shopping carts
 - Checkout validation, order persistence, and cart clearing
 - Order history, newest first
+- Sales tax by ZIP code
 - Profile retrieval and updates
 - Input validation
 - Missing resource handling
@@ -480,6 +490,7 @@ Each feature followed a structured workflow:
 | `feature/v5-catalog` | Script that expands the catalog to 274 products |
 | `docs/api-update` | README and OpenAPI updates |
 | `feature/order-history` | Past orders for signed-in customers |
+| `feature/sales-tax` | Estimated sales tax by ZIP code |
 | `docs/final-delivery` | Documentation and final delivery |
 
 This workflow helped me practice project organization, version control, incremental development, and software testing.

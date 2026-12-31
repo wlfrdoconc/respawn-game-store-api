@@ -289,6 +289,22 @@ components:
           type: number
           format: decimal
           example: 0.00
+        taxAmount:
+          type: number
+          format: decimal
+          description: Estimated state sales tax, saved with the order
+          example: 62.50
+        subtotal:
+          type: number
+          format: decimal
+          readOnly: true
+          description: The products, before shipping and tax
+          example: 999.98
+        total:
+          type: number
+          format: decimal
+          readOnly: true
+          example: 1062.48
         lineItems:
           type: array
           readOnly: true
@@ -319,6 +335,11 @@ components:
           type: number
           format: decimal
           example: 0.00
+        lineTotal:
+          type: number
+          format: decimal
+          readOnly: true
+          example: 999.98
 
     ErrorResponse:
       type: object
@@ -912,7 +933,7 @@ paths:
     post:
       tags: [Orders]
       summary: Checkout - create order from cart
-      description: Converts the current user's shopping cart into a new order. In one transaction it takes the products out of stock, saves the order and one line item per product, then clears the cart. Ships to the address in the user's profile, which must be complete. No request body required.
+      description: Converts the current user's shopping cart into a new order. In one transaction it takes the products out of stock, saves the order and one line item per product, then clears the cart. Ships to the address in the user's profile, which must be complete, and adds estimated state sales tax for its ZIP code. No request body required.
       operationId: checkout
       security:
         - bearerAuth: []
@@ -929,3 +950,27 @@ paths:
           description: Unauthorized - must be logged in
         '409':
           description: Not enough stock. Nothing is saved and the cart is kept.
+        '422':
+          description: The ZIP code is not valid or is not in the profile's state. Nothing is saved and the cart is kept.
+
+  /orders/preview:
+    get:
+      tags: [Orders]
+      summary: Preview the order
+      description: Returns what checkout would create right now, with the estimated sales tax and total. Nothing is saved, so orderId is 0. Stock is not checked here.
+      operationId: previewOrder
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The order as it would be placed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Cart is empty or shipping information is incomplete
+        '401':
+          description: Unauthorized - must be logged in
+        '422':
+          description: The ZIP code is not valid or is not in the profile's state
