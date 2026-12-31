@@ -106,7 +106,7 @@ Development checkpoint: December 30, 2026.
 
 This project uses feature branches, issue-based commits, pull requests, and GitHub Projects to organize development.
 
-The backend has 113 passing automated tests.
+The backend has 116 passing automated tests.
 
 ---
 
@@ -279,6 +279,10 @@ flowchart TD
     E --> F[(MySQL Database)]
 ```
 
+### UML Class Diagrams
+
+See [UML_DIAGRAM.md](docs/UML_DIAGRAM.md) for the classes, their fields, and how they relate to each other.
+
 ### Sales Tax Rates
 
 The rates are in `UsState.java`. They are state rates as of July 1, 2026, from the [Tax Foundation](https://taxfoundation.org/data/all/state/2026-sales-tax-rates-midyear/). ZIP code prefixes were worked out from [GeoNames](https://download.geonames.org/export/zip/) data (CC BY 4.0). Military addresses and U.S. territories are not taxed.
@@ -295,6 +299,49 @@ The rates are in `UsState.java`. They are state rates as of July 1, 2026, from t
 ---
 
 ## 💡 Interesting Piece of Code
+
+### Backend — Checkout as One Transaction
+
+From `OrderService.java`:
+
+```java
+@Transactional
+public Order checkout(String username) {
+
+    // Validate and construct the order
+    Order order = buildOrder(username);
+
+    List<OrderLineItem> lineItems = order.getLineItems();
+
+    // Take the products out of stock, or reject the order
+    reduceStock(lineItems);
+
+    // Save the order and obtain its generated ID
+    Order savedOrder = orderRepository.saveAndFlush(order);
+
+    // Associate each line item with the saved order
+    for (OrderLineItem lineItem : lineItems) {
+        lineItem.setOrderId(savedOrder.getOrderId());
+    }
+
+    // Save all order line items
+    List<OrderLineItem> savedLineItems =
+            orderLineItemRepository.saveAllAndFlush(lineItems);
+
+    savedOrder.setLineItems(savedLineItems);
+
+    // Clear only the authenticated user's cart
+    shoppingCartService.clearCart(savedOrder.getUserId());
+
+    return savedOrder;
+}
+```
+
+This code is interesting because one request changes four tables: products, orders, order line items, and the shopping cart.
+
+`@Transactional` makes those changes all or nothing. If one game is out of stock, the exception undoes everything, so there is never half an order and the customer keeps their cart.
+
+The order is saved before its line items because each line item needs the order ID, and the database creates that ID when the order is saved.
 
 ### Backend — Authenticated Profile Retrieval
 
@@ -364,6 +411,8 @@ It also helped me understand the difference between adding a product through a P
 respawn-game-store-api/
 ├── database/
 ├── docs/
+│   ├── screenshots/
+│   └── UML_DIAGRAM.md
 ├── src/
 │   ├── main/
 │   │   ├── java/org/yearup/
@@ -424,7 +473,7 @@ Run all automated tests using:
 Latest test results:
 
 ```text
-Tests run: 113
+Tests run: 116
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -505,35 +554,45 @@ This workflow helped me practice project organization, version control, incremen
 
 ### 🎮 Home Page
 
-<!-- Add storefront screenshot here -->
+![The Respawn home page](docs/screenshots/home.jpg)
 
 ### 🕹️ Product Catalog
 
-<!-- Add product catalog screenshot here -->
+![The catalog showing all games](docs/screenshots/catalog.jpg)
 
 ### 🔍 Product Filtering
 
-<!-- Add filtering screenshot here -->
+![Console games filtered to Nintendo 64](docs/screenshots/filters.jpg)
 
 ### 🛒 Shopping Cart
 
-<!-- Add shopping cart screenshot here -->
+![The cart open with two games in it](docs/screenshots/cart.jpg)
 
 ### 👤 User Profile
 
-<!-- Add profile screenshot here -->
+![The profile page with contact and shipping details](docs/screenshots/profile.jpg)
 
 ### 📦 Checkout
 
-<!-- Add checkout screenshot here -->
+![The checkout page with sales tax and the total](docs/screenshots/checkout.jpg)
 
 ### 🧪 API Testing
 
-<!-- Add Insomnia screenshot here -->
+Swagger UI lists every endpoint and can send requests to the running API.
+
+![Swagger UI listing the API endpoints](docs/screenshots/swagger.jpg)
+
+The Capstone 3 Insomnia collection passes all 142 checks. I ran it against a separate copy of the API with a fresh starter database, because the tests add and change data.
+
+![Insomnia showing 142 of 142 tests passed](docs/screenshots/insomnia.jpg)
 
 ### ✅ Automated Test Results
 
-<!-- Add Maven test results screenshot here -->
+`./mvnw test` runs all 116 tests:
+
+```text
+Tests run: 116, Failures: 0, Errors: 0, Skipped: 0
+```
 
 ---
 
