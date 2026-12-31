@@ -161,6 +161,9 @@ public class OrderService {
     // ===== INTERESTING PIECE OF CODE: TRANSACTIONAL CHECKOUT =====
     // Issue #21: Persist checkout and clear cart atomically
 
+    // Checkout updates inventory, saves the order and line items, and clears the cart.
+    // @Transactional rolls back all changes if checkout fails, keeping the database consistent.
+
     @Transactional
     public Order checkout(String username) {
 
