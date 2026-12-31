@@ -158,7 +158,9 @@ public class OrderService {
         return order;
     }
 
+    // ===== INTERESTING PIECE OF CODE: TRANSACTIONAL CHECKOUT =====
     // Issue #21: Persist checkout and clear cart atomically
+
     @Transactional
     public Order checkout(String username) {
 
@@ -167,7 +169,7 @@ public class OrderService {
 
         List<OrderLineItem> lineItems = order.getLineItems();
 
-        // Take the products out of stock, or reject the order
+        // Reduce inventory or reject the order
         reduceStock(lineItems);
 
         // Save the order and obtain its generated ID
@@ -189,6 +191,8 @@ public class OrderService {
 
         return savedOrder;
     }
+
+// ===== END OF INTERESTING PIECE OF CODE =====
 
     // If any product is short, the exception rolls back the whole checkout
     private void reduceStock(List<OrderLineItem> lineItems) {
