@@ -1,8 +1,10 @@
 package org.yearup.service;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -37,8 +39,9 @@ class SalesTaxServiceTest {
             String zip, String state, String expected) {
 
         assertEquals(new BigDecimal(expected),
-                salesTaxService.estimate(
-                        new BigDecimal("100.00"), zip, state));
+                salesTaxService.estimate(new BigDecimal("100.00"), zip));
+
+        assertDoesNotThrow(() -> salesTaxService.requireMatch(zip, state));
     }
 
     @Test
@@ -46,20 +49,28 @@ class SalesTaxServiceTest {
 
         assertEquals(new BigDecimal("4.35"),
                 salesTaxService.estimate(
-                        new BigDecimal("59.99"), "95112", "CA"));
+                        new BigDecimal("59.99"), "95112"));
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "75051, CA", "95112, TX", "95112, Nowhere", "00000, CA",
-            "9511,  CA", "95A12, CA", "951123, CA"
-    })
-    void estimate_shouldRejectAnAddressThatDoesNotMatch(
+    @CsvSource({"75051, CA", "95112, TX", "12345, TX", "95112, Nowhere"})
+    void requireMatch_shouldRejectAStateThatDoesNotMatch(
             String zip, String state) {
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> salesTaxService.estimate(BigDecimal.TEN, zip, state));
+        assertRejected(() -> salesTaxService.requireMatch(zip, state));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"00000", "9511", "95A12", "951123"})
+    void estimate_shouldRejectAnInvalidZipCode(String zip) {
+
+        assertRejected(() -> salesTaxService.estimate(BigDecimal.TEN, zip));
+    }
+
+    private void assertRejected(Executable action) {
+
+        ResponseStatusException exception =
+                assertThrows(ResponseStatusException.class, action);
 
         assertEquals(HttpStatus.UNPROCESSABLE_CONTENT,
                 exception.getStatusCode());

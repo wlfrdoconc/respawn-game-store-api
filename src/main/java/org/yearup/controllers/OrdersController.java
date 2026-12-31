@@ -36,7 +36,7 @@ public class OrdersController {
     @GetMapping("/preview")
     public Order previewOrder(Principal principal) {
 
-        return orderService.buildOrder(principal.getName());
+        return orderService.previewOrder(principal.getName());
     }
 
     // Issue #21: POST /orders

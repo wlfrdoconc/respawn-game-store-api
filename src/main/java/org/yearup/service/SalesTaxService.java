@@ -16,14 +16,33 @@ public class SalesTaxService {
     private static final String NO_STATE_TAX =
             "(00[6-9]|09[0-8]|340|96[2-6]|969).*";
 
-    public BigDecimal estimate(BigDecimal amount, String zip, String state) {
+    // The ZIP code alone decides the rate
+    public BigDecimal estimate(BigDecimal amount, String zip) {
+
+        UsState state = findState(zip.trim());
+
+        BigDecimal taxPercent = state == null
+                ? BigDecimal.ZERO : state.getTaxPercent();
 
         return amount
-                .multiply(findTaxPercent(zip.trim(), state))
+                .multiply(taxPercent)
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal findTaxPercent(String zip, String state) {
+    // Lets the store point out a likely typo before the order is placed
+    public void requireMatch(String zip, String state) {
+
+        UsState actual = findState(zip.trim());
+
+        if (actual != null && !actual.isNamed(state)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "ZIP code does not match the state");
+        }
+    }
+
+    // Returns null for military addresses and territories
+    private UsState findState(String zip) {
 
         if (!zip.matches("\\d{5}(-\\d{4})?")) {
             throw new ResponseStatusException(
@@ -32,18 +51,17 @@ public class SalesTaxService {
         }
 
         if (zip.matches(NO_STATE_TAX)) {
-            return BigDecimal.ZERO;
+            return null;
         }
 
-        UsState actual = UsState.fromZip(zip);
+        UsState state = UsState.fromZip(zip);
 
-        // Otherwise a wrong ZIP code would quietly charge another state's tax
-        if (actual == null || !actual.isNamed(state)) {
+        if (state == null) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
-                    "ZIP code does not match the state");
+                    "ZIP code is not in any state");
         }
 
-        return actual.getTaxPercent();
+        return state;
     }
 }

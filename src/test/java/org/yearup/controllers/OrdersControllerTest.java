@@ -70,7 +70,7 @@ class OrdersControllerTest {
         order.setLineItems(List.of(item));
         order.setTaxAmount(new BigDecimal("8.70"));
 
-        when(orderService.buildOrder("user")).thenReturn(order);
+        when(orderService.previewOrder("user")).thenReturn(order);
 
         Principal principal = () -> "user";
 
