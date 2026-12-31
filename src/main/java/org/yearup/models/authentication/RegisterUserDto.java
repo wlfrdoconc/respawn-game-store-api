@@ -15,7 +15,7 @@ public class RegisterUserDto {
     private String password;
     @NotEmpty
     private String confirmPassword;
-    @NotEmpty(message = "Please select a role for this user.")
+    // Accepted so existing requests keep working, but ignored: every new account is an ordinary user
     private String role;
 
     public String getUsername() {

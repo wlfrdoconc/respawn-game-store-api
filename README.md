@@ -205,7 +205,7 @@ Authorization: Bearer YOUR_TOKEN
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| POST | `/register` | Register a new account |
+| POST | `/register` | Register a new account (always an ordinary user) |
 | POST | `/login` | Authenticate and receive a JWT |
 
 ### Products

@@ -57,7 +57,7 @@ components:
 
     RegisterRequest:
       type: object
-      required: [username, password, confirmPassword, role]
+      required: [username, password, confirmPassword]
       properties:
         username:
           type: string
@@ -72,8 +72,8 @@ components:
           example: "p@ssw0rd"
         role:
           type: string
-          example: ROLE_USER
-          enum: [ROLE_USER, ROLE_ADMIN]
+          description: Accepted but ignored. Every new account is an ordinary user.
+          example: USER
 
     LoginResponse:
       type: object
@@ -374,7 +374,7 @@ paths:
     post:
       tags: [Authentication]
       summary: Register new user
-      description: Create a new user account. Passwords must match. Returns the created user (HTTP 201).
+      description: Create a new user account. The account is always an ordinary user, whatever role is sent. Passwords must match. Returns the created user (HTTP 201).
       operationId: register
       security: []
       requestBody:

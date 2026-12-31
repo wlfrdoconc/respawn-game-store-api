@@ -77,7 +77,8 @@ public class AuthenticationController {
         }
 
         // create user
-        User user = userService.create(new User(0, newUser.getUsername(), newUser.getPassword(), newUser.getRole()));
+        // Always an ordinary user: the role in the request is ignored, so nobody can sign up as an admin
+        User user = userService.create(new User(0, newUser.getUsername(), newUser.getPassword(), "ROLE_USER"));
 
         // create profile
         Profile profile = new Profile();
