@@ -533,7 +533,9 @@ Swagger UI lists every endpoint and can send requests to the running API.
 
 ![Swagger UI listing the API endpoints](docs/screenshots/swagger.jpg)
 
-<!-- Add Insomnia screenshot here -->
+The Capstone 3 Insomnia collection passes all 142 checks. I ran it against a separate copy of the API with a fresh starter database, because the tests add and change data.
+
+![Insomnia showing 142 of 142 tests passed](docs/screenshots/insomnia.jpg)
 
 ### ✅ Automated Test Results
 
