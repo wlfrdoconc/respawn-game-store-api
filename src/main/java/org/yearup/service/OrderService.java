@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class OrderService {
@@ -38,6 +40,44 @@ public class OrderService {
         this.productService = productService;
         this.orderRepository = orderRepository;
         this.orderLineItemRepository = orderLineItemRepository;
+    }
+
+    // Retrieve a user's past orders with their line items, newest first
+    @Transactional(readOnly = true)
+    public List<Order> getOrders(String username) {
+
+        User user = userService.getByUserName(username);
+
+        if (user == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "User not found");
+        }
+
+        List<Order> orders = orderRepository
+                .findByUserIdOrderByDateDescOrderIdDesc(user.getId());
+
+        if (orders.isEmpty()) {
+            return orders;
+        }
+
+        // Load every line item in one query, then give each order its own
+        List<Integer> orderIds = orders.stream()
+                .map(Order::getOrderId)
+                .toList();
+
+        Map<Integer, List<OrderLineItem>> itemsByOrder =
+                orderLineItemRepository
+                        .findByOrderIdInOrderByOrderLineItemId(orderIds)
+                        .stream()
+                        .collect(Collectors.groupingBy(
+                                OrderLineItem::getOrderId));
+
+        for (Order order : orders) {
+            order.setLineItems(itemsByOrder.getOrDefault(
+                    order.getOrderId(), List.of()));
+        }
+
+        return orders;
     }
 
     // Issue #17: Validate checkout and construct an order

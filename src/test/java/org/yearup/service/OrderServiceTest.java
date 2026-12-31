@@ -333,4 +333,72 @@ class OrderServiceTest {
 
         verify(shoppingCartService, never()).clearCart(anyInt());
     }
+
+    // Order history: each order gets its own line items
+    @Test
+    void getOrders_shouldGiveEachOrderItsOwnLineItems() {
+
+        Order newer = pastOrder(8);
+        Order older = pastOrder(5);
+
+        OrderLineItem first = pastLineItem(5);
+        OrderLineItem second = pastLineItem(8);
+        OrderLineItem third = pastLineItem(8);
+
+        when(orderRepository.findByUserIdOrderByDateDescOrderIdDesc(1))
+                .thenReturn(List.of(newer, older));
+
+        when(orderLineItemRepository
+                .findByOrderIdInOrderByOrderLineItemId(List.of(8, 5)))
+                .thenReturn(List.of(first, second, third));
+
+        List<Order> actual = orderService.getOrders("user");
+
+        assertEquals(List.of(newer, older), actual);
+        assertEquals(List.of(second, third), newer.getLineItems());
+        assertEquals(List.of(first), older.getLineItems());
+    }
+
+    // Order history: a new customer has no orders yet
+    @Test
+    void getOrders_shouldReturnEmptyListWhenThereAreNoOrders() {
+
+        when(orderRepository.findByUserIdOrderByDateDescOrderIdDesc(1))
+                .thenReturn(List.of());
+
+        assertTrue(orderService.getOrders("user").isEmpty());
+
+        verifyNoInteractions(orderLineItemRepository);
+    }
+
+    // Order history: a token for a deleted account is refused
+    @Test
+    void getOrders_shouldRejectUnknownUser() {
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.getOrders("missing")
+        );
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+
+        verifyNoInteractions(orderRepository);
+    }
+
+    private Order pastOrder(int orderId) {
+
+        Order order = new Order();
+        order.setOrderId(orderId);
+        order.setUserId(1);
+
+        return order;
+    }
+
+    private OrderLineItem pastLineItem(int orderId) {
+
+        OrderLineItem item = new OrderLineItem();
+        item.setOrderId(orderId);
+
+        return item;
+    }
 }

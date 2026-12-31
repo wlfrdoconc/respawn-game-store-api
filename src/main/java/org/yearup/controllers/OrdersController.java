@@ -7,6 +7,7 @@ import org.yearup.models.Order;
 import org.yearup.service.OrderService;
 
 import java.security.Principal;
+import java.util.List;
 
 // Issue #21: Expose authenticated checkout endpoint
 @RestController
@@ -19,6 +20,15 @@ public class OrdersController {
 
     public OrdersController(OrderService orderService) {
         this.orderService = orderService;
+    }
+
+    // GET /orders
+    // Retrieve the current user's past orders, newest first
+    @GetMapping
+    public List<Order> getOrders(Principal principal) {
+
+        // The user always comes from the token, never from the request
+        return orderService.getOrders(principal.getName());
     }
 
     // Issue #21: POST /orders
