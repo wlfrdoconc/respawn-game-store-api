@@ -29,7 +29,7 @@ tags:
   - name: Profile
     description: Manage the authenticated user's profile
   - name: Orders
-    description: Checkout
+    description: Checkout and order history
 
 components:
 
@@ -890,6 +890,25 @@ paths:
   # ========== ORDERS ==========
 
   /orders:
+    get:
+      tags: [Orders]
+      summary: Get current user's orders
+      description: Returns the logged-in user's past orders with their line items, newest first. The user always comes from the token, so nobody can see another user's orders. The list is empty if there are no orders yet.
+      operationId: getOrders
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The current user's orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+        '401':
+          description: Unauthorized - must be logged in
+
     post:
       tags: [Orders]
       summary: Checkout - create order from cart

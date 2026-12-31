@@ -66,15 +66,17 @@ My goal for this capstone is to understand how a complete application connects i
 
 - **User Profile Management:** Retrieve and edit personal contact information and shipping addresses.
 
-- **User Isolation:** Cart, profile, and checkout operations derive ownership from the authenticated user rather than trusting a user ID supplied in the request.
+- **User Isolation:** Cart, profile, checkout, and order history operations derive ownership from the authenticated user rather than trusting a user ID supplied in the request.
 
 - **Checkout System:** Convert shopping cart items into a stored order and order line items, reduce stock, and clear the cart as part of a single transaction. If the cart is empty, the shipping address is incomplete, or there isn't enough stock, nothing is saved and the cart is kept.
+
+- **Order History:** Retrieve the signed-in user's past orders with their items, newest first.
 
 ---
 
 ## 🚀 Future Features
 
-- **Order History:** Allow customers to view previous purchases and order status.
+- **Order Status:** Let customers follow an order after they place it.
 - **Trade-In System:** Allow customers to trade in used video games, consoles, and accessories.
 - **Admin Dashboard:** Provide an interface for managing products, categories, and inventory.
 - **Discount Integration:** Support promotional discounts and sales.
@@ -98,7 +100,7 @@ Development checkpoint: December 30, 2026.
 
 This project uses feature branches, issue-based commits, pull requests, and GitHub Projects to organize development.
 
-The backend has 83 passing automated tests.
+The backend has 88 passing automated tests.
 
 ---
 
@@ -246,10 +248,11 @@ Authorization: Bearer YOUR_TOKEN
 | GET | `/profile` | Retrieve the authenticated user's profile |
 | PUT | `/profile` | Update the authenticated user's profile |
 
-### Checkout
+### Orders
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
+| GET | `/orders` | Retrieve the current user's past orders, newest first |
 | POST | `/orders` | Convert shopping cart into an order, reduce stock, and clear the cart |
 
 ---
@@ -408,7 +411,7 @@ Run all automated tests using:
 Latest test results:
 
 ```text
-Tests run: 83
+Tests run: 88
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -427,6 +430,7 @@ BUILD SUCCESS
 - Updating product quantities
 - Removing one product and clearing shopping carts
 - Checkout validation, order persistence, and cart clearing
+- Order history, newest first
 - Profile retrieval and updates
 - Input validation
 - Missing resource handling
@@ -475,6 +479,7 @@ Each feature followed a structured workflow:
 | `fix/register-cart-stock` | Safer registration, removing one cart item, and stock reduction |
 | `feature/v5-catalog` | Script that expands the catalog to 274 products |
 | `docs/api-update` | README and OpenAPI updates |
+| `feature/order-history` | Past orders for signed-in customers |
 | `docs/final-delivery` | Documentation and final delivery |
 
 This workflow helped me practice project organization, version control, incremental development, and software testing.
