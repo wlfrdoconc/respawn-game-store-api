@@ -78,12 +78,16 @@ My goal for this capstone is to understand how a complete application connects i
 
 ## 🚀 Future Features
 
-- **Order Status:** Let customers follow an order after they place it.
-- **Trade-In System:** Allow customers to trade in used video games, consoles, and accessories.
-- **Admin Dashboard:** Provide an interface for managing products, categories, and inventory.
-- **Discount Integration:** Support promotional discounts and sales.
-- **Wishlist:** Allow customers to save games for future purchases.
-- **Payment Integration:** Explore secure payment processing during checkout.
+Ranked from highest to lowest priority.
+
+| Rank | Feature | What it would do | What would need to change |
+| --- | --- | --- | --- |
+| 1 | **Admin Dashboard** | Manage products, categories, and inventory from the website. | Mostly new storefront pages, because the admin-only endpoints already exist. |
+| 2 | **Order Status** | Let customers follow an order after they place it. | A status column on `orders` and an admin-only endpoint to update it. |
+| 3 | **Wishlist** | Save games for future purchases. | A new wishlist table, plus an entity, repository, service, and controller like the cart's. |
+| 4 | **Payment Integration** | Explore secure payment processing during checkout. | A payment provider's test mode, a payment status on orders, and handling for failed payments. |
+| 5 | **Discount Integration** | Support promotional discounts and sales. | A promotions table and pricing rules. Order line items already have a discount column. |
+| 6 | **Trade-In System** | Trade in used video games, consoles, and accessories. | New trade-in tables, an admin review step, and store credit that works at checkout. |
 
 ---
 
