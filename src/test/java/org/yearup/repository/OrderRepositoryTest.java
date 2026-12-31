@@ -149,4 +149,42 @@ class OrderRepositoryTest {
         assertEquals(new BigDecimal("0.00"),
                 actualItem2.getDiscount());
     }
+
+    // Order history: only the user's own orders, newest first
+    @Test
+    void findOrderHistory_shouldReturnOwnOrdersNewestFirst() {
+
+        LocalDateTime morning = LocalDateTime.of(2026, 12, 29, 10, 0);
+
+        int oldest = saveOrder(1, morning.minusDays(3));
+        int newest = saveOrder(1, morning);
+        int middle = saveOrder(1, morning.minusDays(1));
+        int sameTimeButLater = saveOrder(1, morning);
+        saveOrder(2, morning.plusDays(1));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<Integer> actual = orderRepository
+                .findByUserIdOrderByDateDescOrderIdDesc(1)
+                .stream()
+                .map(Order::getOrderId)
+                .toList();
+
+        assertEquals(
+                List.of(sameTimeButLater, newest, middle, oldest), actual);
+    }
+
+    private int saveOrder(int userId, LocalDateTime date) {
+
+        Order order = new Order();
+        order.setUserId(userId);
+        order.setDate(date);
+        order.setAddress("123 Main Street");
+        order.setCity("Milpitas");
+        order.setState("CA");
+        order.setZip("95035");
+
+        return orderRepository.save(order).getOrderId();
+    }
 }

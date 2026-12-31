@@ -12,4 +12,7 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
 
     // Retrieve all orders belonging to a specific user
     List<Order> findByUserId(int userId);
+
+    // The same orders, newest first
+    List<Order> findByUserIdOrderByDateDescOrderIdDesc(int userId);
 }

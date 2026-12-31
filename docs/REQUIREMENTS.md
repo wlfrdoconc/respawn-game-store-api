@@ -26,6 +26,7 @@ Extend the existing Year Up E-Commerce API (Version 1) into a tested Version 2 f
 | S1 | GET /cart | Shopper | 200; items keyed by product ID, full products, quantities, line totals, total |
 | S2 | POST /cart/products/{productId} | Shopper | 200; add quantity 1 or increment by 1; unknown product 404 |
 | S3 | PUT /cart/products/{productId} | Shopper | 200; existing item quantity replaced with positive integer; 400 invalid; 404 missing item |
+| S5 | DELETE /cart/products/{productId} | Shopper | 200; only that item removed, updated cart returned; 404 missing item |
 | S4 | DELETE /cart | Shopper | 200 per OpenAPI; only own rows deleted, idempotent |
 | P1 | GET /profile | Shopper | 200; current user's profile |
 | P2 | PUT /profile | Shopper | 200; persist own profile fields; user identity derived from token |
@@ -39,7 +40,7 @@ Category create/delete response codes follow controller comments (201/204), whic
 - Derive every cart/profile/order owner from the authenticated principal, never request-supplied user IDs.
 - Checkout uses shipping address from current profile; reject missing address and empty cart; order and line items persist in one transaction, then clear cart. Failure rolls back and preserves the cart.
 - No forced stock decrement/reservation or inventory policy beyond Bug 2 unless instructor agrees; discuss inventory rules as a potential future feature.
-- Cart PUT positive integer only; clearing is the explicit removal route. Category deletion with dependent products returns a controlled conflict (proposed 409) rather than deleting products.
+- Cart PUT positive integer only; items are removed with DELETE, one at a time or all at once. Category deletion with dependent products returns a controlled conflict (proposed 409) rather than deleting products.
 - Keep config external; review public registration role assignment and secrets before public submission. If privilege escalation is found, document and fix before exposing the application. Rotate any real credential that has been shared; never include private tokens or passwords in commits.
 
 ## Backlog and proposed implementation order

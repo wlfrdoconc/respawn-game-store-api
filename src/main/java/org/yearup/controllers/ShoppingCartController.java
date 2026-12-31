@@ -97,6 +97,22 @@ public class ShoppingCartController
         return shoppingCartService.updateQuantity(userId, productId, quantity);
     }
 
+    // Remove one product from the cart
+    // DELETE /cart/products/{productId}
+    @DeleteMapping("/products/{productId}")
+    public ShoppingCart removeProduct(@PathVariable int productId, Principal principal)
+    {
+        // Get the currently logged-in user
+        String userName = principal.getName();
+
+        // Retrieve the user's ID
+        User user = userService.getByUserName(userName);
+        int userId = user.getId();
+
+        // Remove the product and return the updated cart
+        return shoppingCartService.removeProduct(userId, productId);
+    }
+
     // Issue #8: Clear the current user's shopping cart
     @DeleteMapping
     public ShoppingCart clearCart(Principal principal)

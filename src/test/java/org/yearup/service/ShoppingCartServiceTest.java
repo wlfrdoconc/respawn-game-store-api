@@ -526,4 +526,67 @@ class ShoppingCartServiceTest
         verify(repository).deleteByUserId(1);
         verify(repository, never()).deleteByUserId(2);
     }
+
+    // Remove one product and keep the rest of the cart
+    @Test
+    void removeProduct_shouldDeleteOnlyThatItem()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service = new ShoppingCartService(repository, productService);
+
+        CartItem removed = new CartItem();
+        removed.setUserId(1);
+        removed.setProductId(15);
+        removed.setQuantity(2);
+
+        CartItem kept = new CartItem();
+        kept.setUserId(1);
+        kept.setProductId(20);
+        kept.setQuantity(1);
+
+        Product keptProduct = new Product();
+        keptProduct.setProductId(20);
+        keptProduct.setPrice(new BigDecimal("39.99"));
+
+        when(repository.findByUserIdAndProductId(1, 15)).thenReturn(removed);
+        when(repository.findByUserId(1)).thenReturn(List.of(kept));
+        when(productService.getById(20)).thenReturn(keptProduct);
+
+        // Act
+        ShoppingCart result = service.removeProduct(1, 15);
+
+        // Assert
+        assertEquals(1, result.getItems().size());
+        assertTrue(result.contains(20));
+
+        verify(repository).delete(removed);
+        verify(repository, never()).deleteByUserId(anyInt());
+    }
+
+    // Reject a product that is not in this user's cart
+    @Test
+    void removeProduct_shouldThrowWhenItemIsNotInCart()
+    {
+        // Arrange
+        ShoppingCartRepository repository = mock(ShoppingCartRepository.class);
+        ProductService productService = mock(ProductService.class);
+
+        ShoppingCartService service = new ShoppingCartService(repository, productService);
+
+        when(repository.findByUserIdAndProductId(1, 15)).thenReturn(null);
+
+        // Act
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.removeProduct(1, 15)
+        );
+
+        // Assert
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+
+        verify(repository, never()).delete(any());
+    }
 }

@@ -21,6 +21,7 @@ class OrderServiceTest {
     private UserService userService;
     private ShoppingCartService shoppingCartService;
     private ProfileService profileService;
+    private ProductService productService;
     private OrderRepository orderRepository;
     private OrderLineItemRepository orderLineItemRepository;
 
@@ -37,6 +38,7 @@ class OrderServiceTest {
         userService = mock(UserService.class);
         shoppingCartService = mock(ShoppingCartService.class);
         profileService = mock(ProfileService.class);
+        productService = mock(ProductService.class);
         orderRepository = mock(OrderRepository.class);
         orderLineItemRepository = mock(OrderLineItemRepository.class);
 
@@ -44,6 +46,7 @@ class OrderServiceTest {
                 userService,
                 shoppingCartService,
                 profileService,
+                productService,
                 orderRepository,
                 orderLineItemRepository
         );
@@ -84,6 +87,10 @@ class OrderServiceTest {
 
         when(profileService.getByUserId(1))
                 .thenReturn(profile);
+
+        // Enough stock unless a test says otherwise
+        when(productService.reduceStock(anyInt(), anyInt()))
+                .thenReturn(true);
     }
 
     // Issue #17: Successfully construct an order
@@ -233,10 +240,14 @@ class OrderServiceTest {
 
         // Verify the operations occurred in the correct order
         InOrder executionOrder = inOrder(
+                productService,
                 orderRepository,
                 orderLineItemRepository,
                 shoppingCartService
         );
+
+        executionOrder.verify(productService)
+                .reduceStock(1, 2);
 
         executionOrder.verify(orderRepository)
                 .saveAndFlush(any(Order.class));
@@ -275,6 +286,31 @@ class OrderServiceTest {
         verify(shoppingCartService, never()).clearCart(anyInt());
     }
 
+    // Reject the order when there isn't enough stock
+    @Test
+    void checkout_shouldRejectOrderWhenStockIsShort() {
+
+        when(productService.reduceStock(1, 2)).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.checkout("user")
+        );
+
+        assertEquals(HttpStatus.CONFLICT,
+                exception.getStatusCode());
+
+        assertEquals("Not enough stock for Elden Ring",
+                exception.getReason());
+
+        verifyNoInteractions(
+                orderRepository,
+                orderLineItemRepository
+        );
+
+        verify(shoppingCartService, never()).clearCart(anyInt());
+    }
+
     // Issue #21: Reject invalid checkout before database writes
     @Test
     void checkout_shouldNotPersistEmptyCart() {
@@ -296,5 +332,73 @@ class OrderServiceTest {
         );
 
         verify(shoppingCartService, never()).clearCart(anyInt());
+    }
+
+    // Order history: each order gets its own line items
+    @Test
+    void getOrders_shouldGiveEachOrderItsOwnLineItems() {
+
+        Order newer = pastOrder(8);
+        Order older = pastOrder(5);
+
+        OrderLineItem first = pastLineItem(5);
+        OrderLineItem second = pastLineItem(8);
+        OrderLineItem third = pastLineItem(8);
+
+        when(orderRepository.findByUserIdOrderByDateDescOrderIdDesc(1))
+                .thenReturn(List.of(newer, older));
+
+        when(orderLineItemRepository
+                .findByOrderIdInOrderByOrderLineItemId(List.of(8, 5)))
+                .thenReturn(List.of(first, second, third));
+
+        List<Order> actual = orderService.getOrders("user");
+
+        assertEquals(List.of(newer, older), actual);
+        assertEquals(List.of(second, third), newer.getLineItems());
+        assertEquals(List.of(first), older.getLineItems());
+    }
+
+    // Order history: a new customer has no orders yet
+    @Test
+    void getOrders_shouldReturnEmptyListWhenThereAreNoOrders() {
+
+        when(orderRepository.findByUserIdOrderByDateDescOrderIdDesc(1))
+                .thenReturn(List.of());
+
+        assertTrue(orderService.getOrders("user").isEmpty());
+
+        verifyNoInteractions(orderLineItemRepository);
+    }
+
+    // Order history: a token for a deleted account is refused
+    @Test
+    void getOrders_shouldRejectUnknownUser() {
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.getOrders("missing")
+        );
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+
+        verifyNoInteractions(orderRepository);
+    }
+
+    private Order pastOrder(int orderId) {
+
+        Order order = new Order();
+        order.setOrderId(orderId);
+        order.setUserId(1);
+
+        return order;
+    }
+
+    private OrderLineItem pastLineItem(int orderId) {
+
+        OrderLineItem item = new OrderLineItem();
+        item.setOrderId(orderId);
+
+        return item;
     }
 }

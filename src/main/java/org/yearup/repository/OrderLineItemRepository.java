@@ -12,4 +12,7 @@ public interface OrderLineItemRepository extends JpaRepository<OrderLineItem, In
 
     // Retrieve all line items belonging to a specific order
     List<OrderLineItem> findByOrderId(int orderId);
+
+    // Retrieve the line items of several orders at once
+    List<OrderLineItem> findByOrderIdInOrderByOrderLineItemId(List<Integer> orderIds);
 }

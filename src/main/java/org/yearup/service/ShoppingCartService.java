@@ -120,6 +120,27 @@ public class ShoppingCartService
         return getByUserId(userId);
     }
 
+    // Remove one product from the current user's shopping cart
+    @Transactional
+    public ShoppingCart removeProduct(int userId, int productId) {
+
+        // Find the product in the current user's cart
+        CartItem cartItem = shoppingCartRepository
+                .findByUserIdAndProductId(userId, productId);
+
+        // Verify that the item exists in the cart
+        if (cartItem == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Product not found in cart");
+        }
+
+        // Delete only this item
+        shoppingCartRepository.delete(cartItem);
+
+        // Return the updated shopping cart
+        return getByUserId(userId);
+    }
+
     // Issue #8: Clear the current user's shopping cart
     @Transactional
     public ShoppingCart clearCart(int userId)

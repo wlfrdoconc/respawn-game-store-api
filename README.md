@@ -12,7 +12,7 @@ An e-commerce project for a fictional video game store.
 
 ## 🕹️ Description
 
-Respawn Game Store is a full-stack e-commerce project focused on video games and gaming products. Customers can browse a game catalog, filter products, manage their shopping cart, and update their contact and shipping information. Checkout is the final backend feature under development.
+Respawn Game Store is a full-stack e-commerce project focused on video games and gaming products. Customers can browse a game catalog, filter products, manage their shopping cart, update their contact and shipping information, and check out. No payment is collected.
 
 The project builds on the Year Up United Capstone 3 starter application. I chose a video game store theme because of my interest in gaming and wanted to create a storefront that could eventually support consoles, accessories, and trade-ins.
 
@@ -40,6 +40,7 @@ My goal for this capstone is to understand how a complete application connects i
 - **HTML5:** Page structure and semantic markup.
 - **CSS3:** Respawn branding, product cards, and responsive layouts.
 - **JavaScript:** User interactions and asynchronous API requests.
+- **Bootstrap, Mustache, and Axios:** Layout, HTML templates, and HTTP requests.
 
 ### Development Tools
 
@@ -55,28 +56,28 @@ My goal for this capstone is to understand how a complete application connects i
 
 - **Dynamic Product Catalog:** Browse video games and filter products by category, price range, and subcategory.
 
-- **Category Management:** Retrieve game categories and support administrator-only category creation, updates, and deletion.
+- **Category Management:** Retrieve game categories and support administrator-only category creation, updates, and deletion. A category that still has products can't be deleted.
 
 - **Product Management:** Corrected product search and stock update logic in the starter API.
 
-- **User Authentication:** Register and sign in using JWT-based authentication. Administrative operations are restricted to authorized roles.
+- **User Authentication:** Register and sign in using JWT-based authentication. Every new account is an ordinary user, and administrative operations are restricted to authorized roles.
 
-- **Persistent Shopping Cart:** Retrieve, add, update quantities, and clear cart items. Adding the same product increases its quantity, while updating a quantity replaces its existing value.
+- **Persistent Shopping Cart:** Retrieve, add, update quantities, remove one product, and clear the cart. Adding the same product increases its quantity, while updating a quantity replaces its existing value.
 
 - **User Profile Management:** Retrieve and edit personal contact information and shipping addresses.
 
-- **User Isolation:** Cart and profile operations derive ownership from the authenticated user rather than trusting a user ID supplied in the request.
+- **User Isolation:** Cart, profile, checkout, and order history operations derive ownership from the authenticated user rather than trusting a user ID supplied in the request.
 
-- **Checkout System (In Progress):** Convert shopping cart items into a stored order and order line items, then clear the cart as part of a single transaction.
+- **Checkout System:** Convert shopping cart items into a stored order and order line items, reduce stock, and clear the cart as part of a single transaction. If the cart is empty, the shipping address is incomplete, or there isn't enough stock, nothing is saved and the cart is kept.
+
+- **Order History:** Retrieve the signed-in user's past orders with their items, newest first.
 
 ---
 
 ## 🚀 Future Features
 
-- **Order History:** Allow customers to view previous purchases and order status.
+- **Order Status:** Let customers follow an order after they place it.
 - **Trade-In System:** Allow customers to trade in used video games, consoles, and accessories.
-- **Gaming Hardware:** Expand the product catalog to include consoles, controllers, and other gaming devices.
-- **Stock Display:** Display product availability and inventory levels.
 - **Admin Dashboard:** Provide an interface for managing products, categories, and inventory.
 - **Discount Integration:** Support promotional discounts and sales.
 - **Wishlist:** Allow customers to save games for future purchases.
@@ -86,7 +87,7 @@ My goal for this capstone is to understand how a complete application connects i
 
 ## 📊 Project Status
 
-Development checkpoint: December 28, 2026.
+Development checkpoint: December 30, 2026.
 
 | Phase | Description | Status |
 | --- | --- | --- |
@@ -94,12 +95,12 @@ Development checkpoint: December 28, 2026.
 | Phase 2 | Product bug fixes | ✅ Complete |
 | Phase 3 | Shopping cart and quantity updates | ✅ Complete |
 | Phase 4 | User profile management | ✅ Complete |
-| Phase 5 | Checkout and order persistence | 🚧 In Progress |
-| Final Delivery | Frontend, regression testing, documentation, and demo | ⏳ Pending |
+| Phase 5 | Checkout and order persistence | ✅ Complete |
+| Final Delivery | Frontend, regression testing, documentation, and demo | 🚧 In Progress |
 
 This project uses feature branches, issue-based commits, pull requests, and GitHub Projects to organize development.
 
-At the Phase 4 checkpoint, the backend reached 58 passing automated tests.
+The backend has 88 passing automated tests.
 
 ---
 
@@ -134,11 +135,15 @@ Repository access may be required.
 
 Before running the application, initialize the MySQL database.
 
-- Locate the provided Capstone video game store database initialization script.
+- Locate `database/create_database_videogamestore.sql`.
 - Execute the SQL script in MySQL Workbench or the MySQL CLI.
 - Confirm that the database tables and initial product data have been created.
 
+> The script deletes any existing `videogamestore` database and creates it again, so run it only for a first setup.
+
 The backend uses the `videogamestore` database by default.
+
+The script that expands the catalog to 274 products, `database/expand_catalog_videogamestore.sql`, is on the `feature/v5-catalog` branch.
 
 ### 4. Launch the Backend API
 
@@ -170,20 +175,17 @@ Swagger UI is configured at:
 http://localhost:8080/swagger-ui.html
 ```
 
-The OpenAPI specification is available in `openapi.yaml`.
+The OpenAPI specification is available in `openapi.yaml`. Swagger UI reads the copy in `src/main/resources/static/`, so keep the two files the same.
 
 > Keep database credentials, passwords, JWT secrets, and access tokens out of source control. Review security configuration before deploying publicly.
 
 ### 5. Launch the Frontend
 
-Once the frontend has been configured:
+With the API running:
 
 - Open `respawn-game-store-client` in your preferred code editor.
-- Configure the API base URL to point to `http://localhost:8080`.
-- Locate `index.html`.
-- Launch the website using Live Server or another static web server.
-
-Frontend setup and integration are pending final verification.
+- Check that `baseUrl` in `js/config.js` is `http://localhost:8080`.
+- Launch `index.html` using Live Server or another static web server.
 
 ### 6. Create a Test Account
 
@@ -205,7 +207,7 @@ Authorization: Bearer YOUR_TOKEN
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| POST | `/register` | Register a new account |
+| POST | `/register` | Register a new account (always an ordinary user) |
 | POST | `/login` | Authenticate and receive a JWT |
 
 ### Products
@@ -216,7 +218,7 @@ Authorization: Bearer YOUR_TOKEN
 | GET | `/products/{id}` | Retrieve a specific product |
 | POST | `/products` | Create a product (Admin) |
 | PUT | `/products/{id}` | Update a product (Admin) |
-| DELETE | `/products/{id}` | Delete a product (Admin) |
+| DELETE | `/products/{id}` | Delete a product that isn't in a cart or an order (Admin) |
 
 ### Categories
 
@@ -227,7 +229,7 @@ Authorization: Bearer YOUR_TOKEN
 | GET | `/categories/{categoryId}/products` | Retrieve products by category |
 | POST | `/categories` | Create a category (Admin) |
 | PUT | `/categories/{id}` | Update a category (Admin) |
-| DELETE | `/categories/{id}` | Delete a category (Admin) |
+| DELETE | `/categories/{id}` | Delete a category that has no products (Admin) |
 
 ### Shopping Cart
 
@@ -236,6 +238,7 @@ Authorization: Bearer YOUR_TOKEN
 | GET | `/cart` | Retrieve the current user's cart |
 | POST | `/cart/products/{productId}` | Add a product to the cart |
 | PUT | `/cart/products/{productId}` | Update product quantity |
+| DELETE | `/cart/products/{productId}` | Remove one product from the cart |
 | DELETE | `/cart` | Clear the current user's cart |
 
 ### User Profile
@@ -245,11 +248,12 @@ Authorization: Bearer YOUR_TOKEN
 | GET | `/profile` | Retrieve the authenticated user's profile |
 | PUT | `/profile` | Update the authenticated user's profile |
 
-### Checkout
+### Orders
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| POST | `/orders` | Convert shopping cart into an order (In Progress) |
+| GET | `/orders` | Retrieve the current user's past orders, newest first |
+| POST | `/orders` | Convert shopping cart into an order, reduce stock, and clear the cart |
 
 ---
 
@@ -345,12 +349,15 @@ It also helped me understand the difference between adding a product through a P
 
 ```text
 respawn-game-store-api/
+├── database/
+├── docs/
 ├── src/
 │   ├── main/
 │   │   ├── java/org/yearup/
 │   │   │   ├── controllers/
 │   │   │   │   ├── AuthenticationController.java
 │   │   │   │   ├── CategoriesController.java
+│   │   │   │   ├── OrdersController.java
 │   │   │   │   ├── ProductsController.java
 │   │   │   │   ├── ShoppingCartController.java
 │   │   │   │   └── ProfileController.java
@@ -385,9 +392,7 @@ respawn-game-store-api/
 
 The frontend is maintained separately in the [Respawn Game Store Client](https://github.com/wlfrdoconc/respawn-game-store-client) repository.
 
-It will contain the storefront, JavaScript API integration, CSS styling, and static assets.
-
-The final file structure will be documented after frontend implementation.
+It contains the storefront, JavaScript API integration, CSS styling, and static assets. Its README covers the frontend in detail.
 
 ---
 
@@ -403,10 +408,10 @@ Run all automated tests using:
 ./mvnw test
 ```
 
-Phase 4 test results:
+Latest test results:
 
 ```text
-Tests run: 58
+Tests run: 88
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -418,16 +423,19 @@ BUILD SUCCESS
 
 - Product search and filtering
 - Product stock updates
+- Stock reduction at checkout, including two orders at once
 - Category creation, retrieval, updates, and deletion
 - Shopping cart retrieval
 - Adding products to the cart
 - Updating product quantities
-- Clearing shopping carts
+- Removing one product and clearing shopping carts
+- Checkout validation, order persistence, and cart clearing
+- Order history, newest first
 - Profile retrieval and updates
 - Input validation
 - Missing resource handling
 - User isolation and ownership protection
-- Existing registration functionality
+- Registration, including that new accounts are never administrators
 
 ### API Testing
 
@@ -440,8 +448,6 @@ Insomnia was used to verify:
 - Database persistence
 - User isolation
 - Invalid request handling
-
-Checkout tests and final regression results will be added after Phase 5.
 
 ---
 
@@ -470,6 +476,10 @@ Each feature followed a structured workflow:
 | `feature/shopping-cart` | Shopping cart functionality |
 | `feature/user-profile` | User profile management |
 | `feature/checkout` | Checkout and order persistence |
+| `fix/register-cart-stock` | Safer registration, removing one cart item, and stock reduction |
+| `feature/v5-catalog` | Script that expands the catalog to 274 products |
+| `docs/api-update` | README and OpenAPI updates |
+| `feature/order-history` | Past orders for signed-in customers |
 | `docs/final-delivery` | Documentation and final delivery |
 
 This workflow helped me practice project organization, version control, incremental development, and software testing.
