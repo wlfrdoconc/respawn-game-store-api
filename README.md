@@ -1,12 +1,12 @@
 # 🎮 Respawn Game Store
 
+**Frontend Repository:** [respawn-game-store-client](https://github.com/wlfrdoconc/respawn-game-store-client)
+
 > **Capstone 3: E-Commerce API & Site**  
 > Year Up United — Application Development, Fall 2026  
 > Developed by Wilfredo Concepcion
 
 An e-commerce project for a fictional video game store.
-
-[Backend API](https://github.com/wlfrdoconc/respawn-game-store-api) · [Frontend Client](https://github.com/wlfrdoconc/respawn-game-store-client)
 
 ---
 
