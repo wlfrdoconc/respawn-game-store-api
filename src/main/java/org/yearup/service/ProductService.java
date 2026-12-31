@@ -60,6 +60,12 @@ public class ProductService
         return productRepository.save(existing);
     }
 
+    // Returns false, and changes nothing, if there isn't enough stock
+    public boolean reduceStock(int productId, int quantity)
+    {
+        return productRepository.reduceStock(productId, quantity) == 1;
+    }
+
     public void delete(int productId)
     {
         productRepository.deleteById(productId);

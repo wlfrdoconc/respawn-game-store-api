@@ -21,6 +21,7 @@ class OrderServiceTest {
     private UserService userService;
     private ShoppingCartService shoppingCartService;
     private ProfileService profileService;
+    private ProductService productService;
     private OrderRepository orderRepository;
     private OrderLineItemRepository orderLineItemRepository;
 
@@ -37,6 +38,7 @@ class OrderServiceTest {
         userService = mock(UserService.class);
         shoppingCartService = mock(ShoppingCartService.class);
         profileService = mock(ProfileService.class);
+        productService = mock(ProductService.class);
         orderRepository = mock(OrderRepository.class);
         orderLineItemRepository = mock(OrderLineItemRepository.class);
 
@@ -44,6 +46,7 @@ class OrderServiceTest {
                 userService,
                 shoppingCartService,
                 profileService,
+                productService,
                 orderRepository,
                 orderLineItemRepository
         );
@@ -84,6 +87,10 @@ class OrderServiceTest {
 
         when(profileService.getByUserId(1))
                 .thenReturn(profile);
+
+        // Enough stock unless a test says otherwise
+        when(productService.reduceStock(anyInt(), anyInt()))
+                .thenReturn(true);
     }
 
     // Issue #17: Successfully construct an order
@@ -233,10 +240,14 @@ class OrderServiceTest {
 
         // Verify the operations occurred in the correct order
         InOrder executionOrder = inOrder(
+                productService,
                 orderRepository,
                 orderLineItemRepository,
                 shoppingCartService
         );
+
+        executionOrder.verify(productService)
+                .reduceStock(1, 2);
 
         executionOrder.verify(orderRepository)
                 .saveAndFlush(any(Order.class));
@@ -270,6 +281,31 @@ class OrderServiceTest {
         assertThrows(
                 RuntimeException.class,
                 () -> orderService.checkout("user")
+        );
+
+        verify(shoppingCartService, never()).clearCart(anyInt());
+    }
+
+    // Reject the order when there isn't enough stock
+    @Test
+    void checkout_shouldRejectOrderWhenStockIsShort() {
+
+        when(productService.reduceStock(1, 2)).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.checkout("user")
+        );
+
+        assertEquals(HttpStatus.CONFLICT,
+                exception.getStatusCode());
+
+        assertEquals("Not enough stock for Elden Ring",
+                exception.getReason());
+
+        verifyNoInteractions(
+                orderRepository,
+                orderLineItemRepository
         );
 
         verify(shoppingCartService, never()).clearCart(anyInt());

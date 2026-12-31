@@ -250,7 +250,7 @@ Authorization: Bearer YOUR_TOKEN
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| POST | `/orders` | Convert shopping cart into an order (In Progress) |
+| POST | `/orders` | Convert shopping cart into an order and reduce stock (In Progress) |
 
 ---
 
@@ -419,6 +419,7 @@ BUILD SUCCESS
 
 - Product search and filtering
 - Product stock updates
+- Stock reduction at checkout, including two orders at once
 - Category creation, retrieval, updates, and deletion
 - Shopping cart retrieval
 - Adding products to the cart

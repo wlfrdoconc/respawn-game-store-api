@@ -161,6 +161,11 @@ class OrderCheckoutIntegrationTest {
             assertEquals(lineItemCount,
                     orderLineItemRepository.count());
 
+            // Assert: The stock is put back
+            assertEquals(50, productRepository
+                    .findById(product.getProductId())
+                    .orElseThrow().getStock());
+
             // Assert: Customer's cart is preserved
             assertEquals(1,
                     shoppingCartRepository.findByUserId(userId).size());

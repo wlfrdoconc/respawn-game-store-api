@@ -863,7 +863,7 @@ paths:
     post:
       tags: [Orders]
       summary: Checkout - create order from cart (@todo)
-      description: Converts the current user's shopping cart into a new order. Creates a record in the orders table and one order line item per cart item, then clears the cart. No request body required. @todo - OrdersController does not yet exist and must be created from scratch.
+      description: Converts the current user's shopping cart into a new order. Creates a record in the orders table and one order line item per cart item, takes the products out of stock, then clears the cart. No request body required. @todo - OrdersController does not yet exist and must be created from scratch.
       operationId: checkout
       security:
         - bearerAuth: []
@@ -876,5 +876,7 @@ paths:
                 $ref: '#/components/schemas/Order'
         '400':
           description: Cart is empty
+        '409':
+          description: Not enough stock. Nothing is saved and the cart is kept.
         '401':
           description: Unauthorized - must be logged in
