@@ -136,11 +136,39 @@ class OrderServiceTest {
         assertEquals(new BigDecimal("128.68"), actual.getTotal());
     }
 
-    // Sales tax: nothing is saved if the ZIP code is in another state
+    // Sales tax: the preview points out a ZIP code from another state
     @Test
-    void checkout_shouldRejectZipCodeFromAnotherState() {
+    void previewOrder_shouldRejectZipCodeFromAnotherState() {
 
         profile.setZip("75051");
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> orderService.previewOrder("user")
+        );
+
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT,
+                exception.getStatusCode());
+    }
+
+    // Sales tax: the order itself goes through, taxed by its ZIP code
+    @Test
+    void buildOrder_shouldTaxByZipCodeWhenTheStateDoesNotMatch() {
+
+        profile.setState("TX");
+        profile.setZip("12345");
+
+        Order actual = orderService.buildOrder("user");
+
+        // New York: 4% of 119.98
+        assertEquals(new BigDecimal("4.80"), actual.getTaxAmount());
+    }
+
+    // Sales tax: nothing is saved if the ZIP code isn't a real one
+    @Test
+    void checkout_shouldRejectInvalidZipCode() {
+
+        profile.setZip("9503");
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,

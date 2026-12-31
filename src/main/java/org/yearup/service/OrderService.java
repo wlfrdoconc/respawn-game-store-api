@@ -143,7 +143,17 @@ public class OrderService {
         order.setLineItems(lineItems);
 
         order.setTaxAmount(salesTaxService.estimate(
-                order.getSubtotal(), order.getZip(), order.getState()));
+                order.getSubtotal(), order.getZip()));
+
+        return order;
+    }
+
+    // Show what checkout would charge, and point out a mismatched address
+    public Order previewOrder(String username) {
+
+        Order order = buildOrder(username);
+
+        salesTaxService.requireMatch(order.getZip(), order.getState());
 
         return order;
     }

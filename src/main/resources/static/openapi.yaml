@@ -951,13 +951,13 @@ paths:
         '409':
           description: Not enough stock. Nothing is saved and the cart is kept.
         '422':
-          description: The ZIP code is not valid or is not in the profile's state. Nothing is saved and the cart is kept.
+          description: The ZIP code is not valid. Nothing is saved and the cart is kept.
 
   /orders/preview:
     get:
       tags: [Orders]
       summary: Preview the order
-      description: Returns what checkout would create right now, with the estimated sales tax and total. Nothing is saved, so orderId is 0. Stock is not checked here.
+      description: Returns what checkout would create right now, with the estimated sales tax and total. Nothing is saved, so orderId is 0. Stock is not checked here. Unlike checkout, this rejects a ZIP code that is not in the profile's state, so the store can point out a typo first.
       operationId: previewOrder
       security:
         - bearerAuth: []

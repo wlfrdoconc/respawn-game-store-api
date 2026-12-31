@@ -70,7 +70,7 @@ My goal for this capstone is to understand how a complete application connects i
 
 - **Checkout System:** Convert shopping cart items into a stored order and order line items, reduce stock, and clear the cart as part of a single transaction. If the cart is empty, the shipping address is incomplete, or there isn't enough stock, nothing is saved and the cart is kept.
 
-- **Estimated Sales Tax:** Use the shipping ZIP code to find the state and apply its sales tax rate. The tax is saved with the order. City and county taxes aren't included, and a ZIP code that doesn't match the state is rejected.
+- **Estimated Sales Tax:** Use the shipping ZIP code to find the state and apply its sales tax rate. The tax is saved with the order. City and county taxes aren't included, and the order preview points out a ZIP code that doesn't match the state.
 
 - **Order History:** Retrieve the signed-in user's past orders with their items, newest first.
 
